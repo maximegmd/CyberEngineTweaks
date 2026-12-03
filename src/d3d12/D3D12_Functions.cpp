@@ -8,10 +8,7 @@
 #include <imgui_impl/dx12.h>
 #include <imgui_impl/win32.h>
 #include <window/window.h>
-// Arabic glyph ranges
-static const ImWchar ArabicGlyphRanges[] = {
-    0x0020, 0x00FF, 0x0600, 0x06FF, 0x0750, 0x077F, 0x08A0, 0x08FF, 0xFB50, 0xFDFF, 0xFE70, 0xFEFF, 0,
-};
+
 bool D3D12::ResetState(const bool acDestroyContext)
 {
     if (m_initialized)
@@ -164,135 +161,37 @@ void D3D12::ReloadFonts()
         config.PixelSnapH = true;
     config.MergeMode = false;
 
-    // add default font
     const auto customFontPath = fontSettings.Path.empty() ? std::filesystem::path{} : GetAbsolutePath(UTF8ToUTF16(fontSettings.Path), m_paths.Fonts(), false);
-    auto cetFontPath = GetAbsolutePath(L"NotoSans-Regular.ttf", m_paths.Fonts(), false);
-    ImFontGlyphRangesBuilder builder;
-
-    builder.AddRanges(io.Fonts->GetGlyphRangesDefault()); // English + Latin
-    builder.AddRanges(ArabicGlyphRanges);                 // Arabic
-
-    static ImVector<ImWchar> mergedRanges;
-    mergedRanges.clear();
-    builder.BuildRanges(&mergedRanges);
-
-    const ImWchar* cpGlyphRanges = mergedRanges.Data;
-    if (customFontPath.empty())
+    auto addFont = [&](const std::filesystem::path& acFontPath, const ImWchar* acpGlyphRanges, const char* acpMissingLog)
     {
-        if (!fontSettings.Path.empty())
-            Log::Warn("D3D12::ReloadFonts() - Custom font path is invalid! Using default CET font.");
-
-        if (cetFontPath.empty())
+        if (customFontPath.empty())
         {
-            Log::Warn("D3D12::ReloadFonts() - Missing default fonts!");
-            io.Fonts->AddFontDefault(&config);
+            if (!fontSettings.Path.empty())
+                Log::Warn("D3D12::ReloadFonts() - Custom font path is invalid! Using default CET font.");
+
+            if (acFontPath.empty())
+            {
+                Log::Warn("{}", acpMissingLog);
+                io.Fonts->AddFontDefault(&config);
+            }
+            else
+                io.Fonts->AddFontFromFileTTF(UTF16ToUTF8(acFontPath.native()).c_str(), config.SizePixels, &config, acpGlyphRanges);
         }
         else
-            io.Fonts->AddFontFromFileTTF(UTF16ToUTF8(cetFontPath.native()).c_str(), config.SizePixels, &config, cpGlyphRanges);
-    }
-    else
-        io.Fonts->AddFontFromFileTTF(UTF16ToUTF8(customFontPath.native()).c_str(), config.SizePixels, &config, cpGlyphRanges);
+            io.Fonts->AddFontFromFileTTF(UTF16ToUTF8(customFontPath.native()).c_str(), config.SizePixels, &config, acpGlyphRanges);
+    };
 
-    if (fontSettings.Language == "Arabic")
-    {
-        cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSansArabic-Regular.ttf", m_paths.Fonts(), false);
-
-        cpGlyphRanges = mergedRanges.Data;
-    }
-    else if (fontSettings.Language == "ChineseFull")
-    {
-        cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSansTC-Regular.otf", m_paths.Fonts(), false);
-        cpGlyphRanges = io.Fonts->GetGlyphRangesChineseFull();
-    }
-    else if (fontSettings.Language == "ChineseSimplifiedCommon")
-    {
-        cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSansSC-Regular.otf", m_paths.Fonts(), false);
-        cpGlyphRanges = io.Fonts->GetGlyphRangesChineseSimplifiedCommon();
-    }
-    else if (fontSettings.Language == "Japanese")
-    {
-        cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSansJP-Regular.otf", m_paths.Fonts(), false);
-        cpGlyphRanges = io.Fonts->GetGlyphRangesJapanese();
-    }
-    else if (fontSettings.Language == "Korean")
-    {
-        cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSansKR-Regular.otf", m_paths.Fonts(), false);
-        cpGlyphRanges = io.Fonts->GetGlyphRangesKorean();
-    }
-    else if (fontSettings.Language == "Cyrillic")
-    {
-        cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSans-Regular.ttf", m_paths.Fonts(), false);
-        cpGlyphRanges = io.Fonts->GetGlyphRangesCyrillic();
-    }
-    else if (fontSettings.Language == "Thai")
-    {
-        cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSansThai-Regular.ttf", m_paths.Fonts(), false);
-        cpGlyphRanges = io.Fonts->GetGlyphRangesThai();
-    }
-    else if (fontSettings.Language == "Vietnamese")
-    {
-        cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSans-Regular.ttf", m_paths.Fonts(), false);
-        cpGlyphRanges = io.Fonts->GetGlyphRangesVietnamese();
-    }
-    else
-    {
-        switch (GetSystemDefaultLangID())
-        {
-        case MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_TRADITIONAL):
-            cetFontPath = GetAbsolutePath(L"NotoSansTC-Regular.otf", m_paths.Fonts(), false);
-            cpGlyphRanges = io.Fonts->GetGlyphRangesChineseFull();
-            break;
-
-        case MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED):
-            cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSansSC-Regular.otf", m_paths.Fonts(), false);
-            cpGlyphRanges = io.Fonts->GetGlyphRangesChineseSimplifiedCommon();
-            break;
-
-        case MAKELANGID(LANG_JAPANESE, SUBLANG_DEFAULT):
-            cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSansJP-Regular.otf", m_paths.Fonts(), false);
-            cpGlyphRanges = io.Fonts->GetGlyphRangesJapanese();
-            break;
-
-        case MAKELANGID(LANG_KOREAN, SUBLANG_DEFAULT):
-            cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSansKR-Regular.otf", m_paths.Fonts(), false);
-            cpGlyphRanges = io.Fonts->GetGlyphRangesKorean();
-            break;
-
-        case MAKELANGID(LANG_BELARUSIAN, SUBLANG_DEFAULT):
-        case MAKELANGID(LANG_RUSSIAN, SUBLANG_DEFAULT):
-            cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSans-Regular.ttf", m_paths.Fonts(), false);
-            cpGlyphRanges = io.Fonts->GetGlyphRangesCyrillic();
-            break;
-
-        case MAKELANGID(LANG_THAI, SUBLANG_DEFAULT):
-            cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSansThai-Regular.ttf", m_paths.Fonts(), false);
-            cpGlyphRanges = io.Fonts->GetGlyphRangesThai();
-            break;
-
-        case MAKELANGID(LANG_VIETNAMESE, SUBLANG_DEFAULT):
-            cetFontPath = GetAbsolutePath(m_paths.Fonts() / L"NotoSans-Regular.ttf", m_paths.Fonts(), false);
-            cpGlyphRanges = io.Fonts->GetGlyphRangesVietnamese();
-            break;
-        }
-    }
+    // add default font
+    const auto defaultFontPath = GetAbsolutePath(L"NotoSans-Regular.ttf", m_paths.Fonts(), false);
+    addFont(defaultFontPath, io.Fonts->GetGlyphRangesDefault(), "D3D12::ReloadFonts() - Missing default fonts!");
 
     // add extra glyphs from language font
-    config.MergeMode = true;
-    if (customFontPath.empty())
-    {
-        if (!fontSettings.Path.empty())
-            Log::Warn("D3D12::ReloadFonts() - Custom font path is invalid! Using default CET font.");
+    const auto& languageInfo = FontSettings::ResolveLanguage(fontSettings.Language, GetSystemDefaultLangID());
+    const auto cetFontPath = GetAbsolutePath(m_paths.Fonts() / languageInfo.FontFile, m_paths.Fonts(), false);
+    const auto* cpGlyphRanges = languageInfo.GetGlyphRanges(*io.Fonts);
 
-        if (cetFontPath.empty())
-        {
-            Log::Warn("D3D12::ReloadFonts() - Missing fonts for extra language glyphs!");
-            io.Fonts->AddFontDefault(&config);
-        }
-        else
-            io.Fonts->AddFontFromFileTTF(UTF16ToUTF8(cetFontPath.native()).c_str(), config.SizePixels, &config, cpGlyphRanges);
-    }
-    else
-        io.Fonts->AddFontFromFileTTF(UTF16ToUTF8(customFontPath.native()).c_str(), config.SizePixels, &config, cpGlyphRanges);
+    config.MergeMode = true;
+    addFont(cetFontPath, cpGlyphRanges, "D3D12::ReloadFonts() - Missing fonts for extra language glyphs!");
 
     // add icons from fontawesome4
     config.GlyphMinAdvanceX = config.SizePixels;
