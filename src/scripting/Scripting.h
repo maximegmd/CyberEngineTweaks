@@ -47,6 +47,7 @@ struct Scripting
     static void ToRED(sol::object aObject, RED4ext::CStackType& apType);
     static void DestructRED(const RED4ext::CStackType& aStackType, bool aOwned);
     static bool IsConvertedByCopying(RED4ext::rtti::IType* aType);
+    static std::shared_ptr<spdlog::logger> GetLogger(const sol::this_environment& acThisEnv);
 
 protected:
     void RegisterOverrides();

@@ -115,8 +115,7 @@ bool TweakDB::SetFlatsByName(const std::string& acRecordName, sol::table aTable,
 
 bool TweakDB::SetFlats(TweakDBID aDBID, sol::table aTable, sol::this_environment aThisEnv)
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     bool success = true;
     const TweakDBID prepDBID(aDBID, ".");
@@ -137,24 +136,21 @@ bool TweakDB::SetFlats(TweakDBID aDBID, sol::table aTable, sol::this_environment
 
 bool TweakDB::SetFlatByName(const std::string& acFlatName, sol::optional<sol::object> aObject, sol::this_environment aThisEnv) const
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     return SetOrCreateFlat(TweakDBID(acFlatName), aObject.value_or(sol::nil), acFlatName, "", logger);
 }
 
 bool TweakDB::SetFlat(TweakDBID aDBID, sol::optional<sol::object> aObject, sol::this_environment aThisEnv) const
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     return SetOrCreateFlat(aDBID, aObject.value_or(sol::nil), "", "", logger);
 }
 
 bool TweakDB::SetFlatByNameAutoUpdate(const std::string& acFlatName, sol::optional<sol::object> aObject, sol::this_environment aThisEnv)
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     const TweakDBID dbid(acFlatName);
     if (SetOrCreateFlat(dbid, aObject.value_or(sol::nil), acFlatName, "", logger))
@@ -171,8 +167,7 @@ bool TweakDB::SetFlatByNameAutoUpdate(const std::string& acFlatName, sol::option
 
 bool TweakDB::SetFlatAutoUpdate(TweakDBID aDBID, sol::optional<sol::object> aObject, sol::this_environment aThisEnv)
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     if (SetOrCreateFlat(aDBID, aObject.value_or(sol::nil), "", "", logger))
     {
@@ -188,16 +183,14 @@ bool TweakDB::SetFlatAutoUpdate(TweakDBID aDBID, sol::optional<sol::object> aObj
 
 bool TweakDB::SetTypedFlatByName(const std::string& acFlatName, sol::optional<sol::object> aObject, const std::string& acTypeName, sol::this_environment aThisEnv) const
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     return SetOrCreateFlat(TweakDBID(acFlatName), aObject.value_or(sol::nil), acFlatName, acTypeName, logger);
 }
 
 bool TweakDB::SetTypedFlat(TweakDBID aDBID, sol::optional<sol::object> aObject, const std::string& acTypeName, sol::this_environment aThisEnv) const
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     return SetOrCreateFlat(aDBID, aObject.value_or(sol::nil), "", acTypeName, logger);
 }
@@ -365,8 +358,7 @@ bool TweakDB::UpdateRecord(sol::object aValue, sol::this_environment aThisEnv)
 {
     auto* pTDB = RED4ext::TweakDB::Get();
 
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     RED4ext::gamedataTweakDBRecord* pRecord;
     if (aValue.is<StrongReference>())
@@ -384,16 +376,14 @@ bool TweakDB::UpdateRecord(sol::object aValue, sol::this_environment aThisEnv)
 
 bool TweakDB::CreateRecord(const std::string& acRecordName, const std::string& acRecordTypeName, sol::this_environment aThisEnv) const
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     return InternalCreateRecord(acRecordName, acRecordTypeName, logger);
 }
 
 bool TweakDB::CreateRecordToID(TweakDBID aDBID, const std::string& acRecordTypeName, sol::this_environment aThisEnv) const
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     return InternalCreateRecord(aDBID, acRecordTypeName, logger);
 }
@@ -405,32 +395,28 @@ bool TweakDB::CloneRecordByName(const std::string& acRecordName, const std::stri
 
 bool TweakDB::CloneRecord(const std::string& acRecordName, TweakDBID aClonedRecordDBID, sol::this_environment aThisEnv) const
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     return InternalCloneRecord(acRecordName, aClonedRecordDBID.value, logger);
 }
 
 bool TweakDB::CloneRecordToID(TweakDBID aDBID, TweakDBID aClonedRecordDBID, sol::this_environment aThisEnv) const
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     return InternalCloneRecord(aDBID, aClonedRecordDBID.value, logger);
 }
 
 bool TweakDB::DeleteRecord(const std::string& acRecordName, sol::this_environment aThisEnv)
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     return InternalDeleteRecord(RED4ext::TweakDBID(acRecordName), logger);
 }
 
 bool TweakDB::DeleteRecordByID(TweakDBID aDBID, sol::this_environment aThisEnv)
 {
-    const sol::environment cEnv = aThisEnv;
-    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+    const auto logger = Scripting::GetLogger(aThisEnv);
 
     return InternalDeleteRecord(RED4ext::TweakDBID(aDBID.name_hash, aDBID.name_length), logger);
 }

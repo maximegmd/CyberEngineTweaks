@@ -431,8 +431,7 @@ sol::function RTTIHelper::MakeInvokableFunction(RED4ext::CBaseFunction* apFunc)
                 }
                 else
                 {
-                    const sol::environment cEnv = aEnv;
-                    auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+                    auto logger = Scripting::GetLogger(aEnv);
                     logger->error("Error: {}", errorMessage);
                 }
             }
@@ -485,8 +484,7 @@ sol::function RTTIHelper::MakeInvokableOverload(std::map<uint64_t, RED4ext::CBas
 
             if constexpr (s_cLogAllOverloadVariants)
             {
-                const sol::environment cEnv = aEnv;
-                const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+                const auto logger = Scripting::GetLogger(aEnv);
 
                 for (auto& variant : variants)
                     logger->info("{}: {}", variant.func->fullName.ToString(), variant.lastError);
@@ -502,8 +500,7 @@ sol::function RTTIHelper::MakeInvokableOverload(std::map<uint64_t, RED4ext::CBas
             }
             else
             {
-                const sol::environment cEnv = aEnv;
-                auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+                auto logger = Scripting::GetLogger(aEnv);
                 logger->error("Error: {}", errorMessage);
             }
 

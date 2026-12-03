@@ -90,10 +90,9 @@ void Scripting::Initialize()
             luaVm,
             [this, original](sol::variadic_args aVariadicArgs, sol::this_environment aThisEnv) -> sol::variadic_results
             {
-                const sol::environment cEnv = aThisEnv;
-                const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
                 if (!m_sandbox.GetImGuiAvailable())
                 {
+                    const auto logger = Scripting::GetLogger(aThisEnv);
                     logger->error("Tried to call ImGui from invalid event!");
                     throw "Tried to call ImGui from invalid event!";
                 }
@@ -414,8 +413,7 @@ void Scripting::PostInitializeScripting()
 
         if (!pType)
         {
-            const sol::environment cEnv = aEnv;
-            const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+            const auto logger = Scripting::GetLogger(aEnv);
             logger->info("Type '{}' not found.", acName);
             return sol::nil;
         }
@@ -467,8 +465,7 @@ void Scripting::PostInitializeScripting()
                 Log::Info(name.ToString());
                 count++;
             });
-        const sol::environment cEnv = aThisEnv;
-        const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+        const auto logger = Scripting::GetLogger(aThisEnv);
         logger->info("Dumped {} types", count);
     };
 
@@ -696,8 +693,7 @@ sol::object Scripting::Index(const std::string& acName, sol::this_state aState, 
         }
         else
         {
-            const sol::environment cEnv = aEnv;
-            auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+            auto logger = Scripting::GetLogger(aEnv);
             logger->error("Error: {}", errorMessage);
         }
 
@@ -722,14 +718,26 @@ sol::object Scripting::GetSingletonHandle(const std::string& acName, sol::this_e
     auto* pType = pRtti->GetClass(RED4ext::FNV1a64(acName.c_str()));
     if (!pType)
     {
-        const sol::environment cEnv = aThisEnv;
-        const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+        const auto logger = Scripting::GetLogger(aThisEnv);
         logger->info("Type '{}' not found.", acName);
         return sol::nil;
     }
 
     const auto result = m_singletons.emplace(std::make_pair(acName, SingletonReference{m_lua.AsRef(), pType}));
     return make_object(luaState, result.first->second);
+}
+
+std::shared_ptr<spdlog::logger> Scripting::GetLogger(const sol::this_environment& acThisEnv)
+{
+    // After a tail call or pcall(f, ...) the frame sol reads may not be the mod's own, so its environment has no logger.
+    if (acThisEnv)
+    {
+        const sol::environment& cEnv = acThisEnv;
+        if (const auto logger = cEnv["__logger"].get<sol::optional<std::shared_ptr<spdlog::logger>>>(); logger && *logger)
+            return *logger;
+    }
+
+    return spdlog::get("scripting");
 }
 
 size_t Scripting::Size(RED4ext::rtti::IType* apRttiType)
