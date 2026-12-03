@@ -375,7 +375,7 @@ bool FunctionOverride::ExecuteChain(
 
             if (!result.valid())
             {
-                const auto logger = call->Environment["__logger"].get<std::shared_ptr<spdlog::logger>>();
+                const auto logger = Scripting::GetLogger(call->Environment);
                 logger->error(result.get<sol::error>().what());
             }
         }
@@ -442,7 +442,7 @@ bool FunctionOverride::ExecuteChain(
 
             if (!result.valid())
             {
-                const auto logger = call->Environment["__logger"].get<std::shared_ptr<spdlog::logger>>();
+                const auto logger = Scripting::GetLogger(call->Environment);
                 logger->error(result.get<sol::error>().what());
             }
         }
@@ -475,8 +475,7 @@ sol::function FunctionOverride::WrapNextOverride(
 
                 if (!errorMessage.empty())
                 {
-                    const sol::environment cEnv = aChain.Overrides.front()->Environment;
-                    const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+                    const auto logger = Scripting::GetLogger(aChain.Overrides.front()->Environment);
                     logger->error("Error: {}", errorMessage);
 
                     aLock.unlock();
@@ -508,8 +507,7 @@ sol::function FunctionOverride::WrapNextOverride(
 
             if (!result.valid())
             {
-                const sol::environment cEnv = call->Environment;
-                const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+                const auto logger = Scripting::GetLogger(call->Environment);
                 logger->error(result.get<sol::error>().what());
 
                 aLock.unlock();
