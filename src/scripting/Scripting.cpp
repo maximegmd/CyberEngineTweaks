@@ -373,17 +373,17 @@ void Scripting::PostInitializeScripting()
 
     globals["Override"] = [this](const std::string& acTypeName, const std::string& acFullName, sol::protected_function aFunction, sol::this_environment aThisEnv) -> void
     {
-        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv, true);
+        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv ? static_cast<sol::environment&>(aThisEnv) : sol::environment{}, true);
     };
 
     globals["ObserveBefore"] = [this](const std::string& acTypeName, const std::string& acFullName, sol::protected_function aFunction, sol::this_environment aThisEnv) -> void
     {
-        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv, false, false);
+        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv ? static_cast<sol::environment&>(aThisEnv) : sol::environment{}, false, false);
     };
 
     globals["ObserveAfter"] = [this](const std::string& acTypeName, const std::string& acFullName, sol::protected_function aFunction, sol::this_environment aThisEnv) -> void
     {
-        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv, false, true);
+        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv ? static_cast<sol::environment&>(aThisEnv) : sol::environment{}, false, true);
     };
 
     globals["Observe"] = globals["ObserveBefore"];
@@ -397,13 +397,13 @@ void Scripting::PostInitializeScripting()
         [this](const sol::object& aSpec, sol::this_state aState, sol::this_environment aEnv) -> sol::object
         {
             auto locledState = m_lua.Lock();
-            return {aState, sol::in_place, NativeProxy(m_lua.AsRef(), aEnv, aSpec)};
+            return {aState, sol::in_place, NativeProxy(m_lua.AsRef(), aEnv ? static_cast<sol::environment&>(aEnv) : sol::environment{}, aSpec)};
         },
         [this](const std::string& aInterface, const sol::object& aSpec, sol::this_state aState,
                sol::this_environment aEnv) -> sol::object
         {
             auto locledState = m_lua.Lock();
-            return {aState, sol::in_place, NativeProxy(m_lua.AsRef(), aEnv, aInterface, aSpec)};
+            return {aState, sol::in_place, NativeProxy(m_lua.AsRef(), aEnv ? static_cast<sol::environment&>(aEnv) : sol::environment{}, aInterface, aSpec)};
         });
 
     globals["NewObject"] = [this](const std::string& acName, sol::this_environment aEnv) -> sol::object
@@ -731,9 +731,16 @@ std::shared_ptr<spdlog::logger> Scripting::GetLogger(const sol::this_environment
 {
     // After a tail call or pcall(f, ...) the frame sol reads may not be the mod's own, so its environment has no logger.
     if (acThisEnv)
+        return GetLogger(static_cast<const sol::environment&>(acThisEnv));
+
+    return spdlog::get("scripting");
+}
+
+std::shared_ptr<spdlog::logger> Scripting::GetLogger(const sol::environment& acEnv)
+{
+    if (acEnv.valid())
     {
-        const sol::environment& cEnv = acThisEnv;
-        if (const auto logger = cEnv["__logger"].get<sol::optional<std::shared_ptr<spdlog::logger>>>(); logger && *logger)
+        if (const auto logger = acEnv["__logger"].get<sol::optional<std::shared_ptr<spdlog::logger>>>(); logger && *logger)
             return *logger;
     }
 

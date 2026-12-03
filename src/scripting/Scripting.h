@@ -48,6 +48,7 @@ struct Scripting
     static void DestructRED(const RED4ext::CStackType& aStackType, bool aOwned);
     static bool IsConvertedByCopying(RED4ext::rtti::IType* aType);
     static std::shared_ptr<spdlog::logger> GetLogger(const sol::this_environment& acThisEnv);
+    static std::shared_ptr<spdlog::logger> GetLogger(const sol::environment& acEnv);
 
 protected:
     void RegisterOverrides();

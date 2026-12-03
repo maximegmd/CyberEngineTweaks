@@ -177,7 +177,7 @@ void NativeProxy::Callback(RED4ext::IScriptable* apSelf, RED4ext::CStackFrame* a
 
     if (!result.valid())
     {
-        const auto logger = self->m_environment["__logger"].get<std::shared_ptr<spdlog::logger>>();
+        const auto logger = Scripting::GetLogger(self->m_environment);
         logger->error(result.get<sol::error>().what());
     }
 }
