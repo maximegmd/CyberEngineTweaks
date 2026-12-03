@@ -39,8 +39,16 @@ static void Initialize()
 
         MH_EnableHook(nullptr);
     }
+    catch (const std::exception& e)
+    {
+        // Remove the hooks so queued tasks cannot run on the destroyed instance.
+        if (const auto logger = spdlog::get("main"))
+            logger->error("Cyber Engine Tweaks failed to start: {}", e.what());
+        MH_Uninitialize();
+    }
     catch (...)
     {
+        MH_Uninitialize();
     }
 }
 
