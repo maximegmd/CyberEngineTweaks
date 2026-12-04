@@ -36,7 +36,6 @@ add_requireconfs("**", { configs = {
 add_requires("spdlog 1.11.0")
 add_requires("nlohmann_json")
 add_requires("hopscotch-map")
-add_requires("minhook")
 add_requires("mem")
 add_requires("tiltedcore 0.2.9")
 add_requires("sqlite3")
@@ -48,6 +47,18 @@ add_requireconfs("tiltedcore.mimalloc", {version = "2.2.4", override = true, con
 
 local imguiUserConfig = string.gsub(path.absolute("src/imgui_impl/imgui_user_config.h"), "\\", "/")
 add_requires("imgui v1.91.1-docking", { configs = { wchar32 = true, freetype = true, user_config = imguiUserConfig } })
+
+-- MinHook is vendored (instead of the xmake package) so that its thread
+-- enumeration can be patched; see vendor/minhook/src/hook.c.
+target("minhook")
+    set_default(false)
+    set_kind("static")
+    set_group("vendor")
+    add_files("vendor/minhook/src/*.c", "vendor/minhook/src/hde/hde64.c", {unity_ignored = true})
+    add_headerfiles("vendor/minhook/include/MinHook.h")
+    add_includedirs("vendor/minhook/include/", { public = true })
+    add_includedirs("vendor/minhook/src/", "vendor/minhook/src/hde/")
+    on_install(function() end)
 
 target("RED4ext.SDK")
     set_kind("headeronly")
@@ -68,8 +79,8 @@ target("cyber_engine_tweaks")
     add_headerfiles("src/**.h")
     add_includedirs("src/", "build/")
     add_syslinks("User32", "Version", "d3d11", "dxgi")
-    add_packages("spdlog", "nlohmann_json", "minhook", "hopscotch-map", "imgui", "mem", "sol2", "tiltedcore", "sqlite3", "openrestry-luajit", "xbyak", "stb")
-    add_deps("RED4ext.SDK")
+    add_packages("spdlog", "nlohmann_json", "hopscotch-map", "imgui", "mem", "sol2", "tiltedcore", "sqlite3", "openrestry-luajit", "xbyak", "stb")
+    add_deps("RED4ext.SDK", "minhook")
 
     -- Set up basic config variables.
     -- Required for us to set up something here first to be able to access and modify "configvars"
