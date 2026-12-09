@@ -116,8 +116,7 @@ void Image::Initialize()
 bool Image::IsVettedBuild(const RED4ext::v1::FileVer& acFileVersion) noexcept
 {
     const RED4ext::v1::FileVer cVettedBuilds[] = {
-        RED4EXT_V1_RUNTIME_VERSION_LATEST,   // Steam / GOG
-        RED4EXT_V1_FILEVER(3, 0, 88, 53184), // Battle.net
+        RED4EXT_V1_RUNTIME_VERSION_LATEST, // Steam / GOG
     };
 
     for (const auto& cBuild : cVettedBuilds)

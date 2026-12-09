@@ -228,9 +228,14 @@ struct TEMP_Spawner
 
     void UnInitialize()
     {
+        // spawn::Set::Deinitialize is inlined since 2.51: it clears the set, then resets what Initialize set up.
         using TFunc = void (*)(TEMP_Spawner*);
-        static GameCall<TFunc> func(CyberEngineTweaks::AddressHashes::gameIGameSystem_UnInitialize);
+        static GameCall<TFunc> func(CyberEngineTweaks::AddressHashes::gameIGameSystem_Clear);
         func(this);
+
+        unk48 = 0;
+        unk50 = 0;
+        unk60 = 0;
     }
 
     RED4ext::ent::EntityID Spawn(const RED4ext::CName acEntityPath, TEMP_SpawnSettings& aSettings)

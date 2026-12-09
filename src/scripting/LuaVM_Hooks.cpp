@@ -8,6 +8,8 @@
 #include <reverse/RTTILocator.h>
 #include <reverse/TweakDB/ResourcesList.h>
 
+#include <RED4ext/StringView.hpp>
+
 namespace
 {
 
@@ -288,10 +290,17 @@ void LuaVM::Prepare()
         .detach();
 }
 
-TDBID* LuaVM::HookTDBIDCtorDerive(TDBID* apBase, TDBID* apThis, const char* acpName)
+TDBID* LuaVM::HookTDBIDCtorDerive(TDBID* apResult, const RED4ext::StringView* acpName, uint64_t aBase)
 {
-    const auto result = s_vm->m_realTDBIDCtorDerive(apBase, apThis, acpName);
-    s_vm->RegisterTDBIDString(apThis->value, apBase->value, std::string(acpName));
+    const auto result = s_vm->m_realTDBIDCtorDerive(apResult, acpName, aBase);
+
+    if (acpName->Data())
+    {
+        // Only the name hash and length of the base matter, ignore its TweakDB offset.
+        constexpr uint64_t cHashAndLengthMask = 0xFF'FFFF'FFFFull;
+        s_vm->RegisterTDBIDString(result->value, aBase & cHashAndLengthMask, std::string(acpName->Data(), acpName->Length()));
+    }
+
     return result;
 }
 
@@ -313,13 +322,30 @@ void LuaVM::HookTDBIDToStringDEBUG(RED4ext::IScriptable*, RED4ext::CStackFrame* 
     }
 }
 
-void LuaVM::HookTranslateBytecode(uintptr_t aBinder, uintptr_t aData)
+void LuaVM::HookTranslateBytecode(uintptr_t aBinder, uintptr_t aFunction)
 {
-    // Delay our lua hook until later, to ensure that Mod Organizer's VFS is hooked up.
-    CET::Get().GetVM().Initialize();
+    // Since 2.51 the game loads the bytecode one function at a time, initialize on the first function of a bind pass.
+    if (!s_vm->m_scriptBindPending)
+    {
+        s_vm->m_scriptBindPending = true;
 
-    s_vm->m_realTranslateBytecode(aBinder, aData);
-    s_vm->PostInitializeScripting();
+        // Delay our lua hook until later, to ensure that Mod Organizer's VFS is hooked up.
+        CET::Get().GetVM().Initialize();
+    }
+
+    s_vm->m_realTranslateBytecode(aBinder, aFunction);
+}
+
+void LuaVM::HookRebuildRuntimeData(void* apTypeSystem)
+{
+    // The game rebuilds the runtime data once all the bytecode of a bind pass is loaded.
+    if (s_vm->m_scriptBindPending)
+    {
+        s_vm->m_scriptBindPending = false;
+        s_vm->PostInitializeScripting();
+    }
+
+    s_vm->m_realRebuildRuntimeData(apTypeSystem);
 }
 
 uint64_t LuaVM::HookPlayerSpawned(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4)
@@ -349,67 +375,46 @@ void LuaVM::Hook()
     s_vm = this;
 
     {
-        const RED4ext::UniversalRelocPtr<uint8_t> func(CyberEngineTweaks::AddressHashes::CScript_Log);
-        uint8_t* pLocation = func.GetAddr();
-
-        if (pLocation)
+        // Natives with identical bodies are folded into one function by the linker: since 2.51 Log, LogError and LogWarning share an
+        // address, and so do LogChannel and LogChannelWarning. Hook each address only once.
+        struct LogHook
         {
-            if (MH_CreateHook(pLocation, reinterpret_cast<void*>(&HookLog), reinterpret_cast<void**>(&m_realLog)) != MH_OK || MH_EnableHook(pLocation) != MH_OK)
-                Log::Error("Could not hook CScript::Log function!");
-            else
-                Log::Info("CScript::Log function hook complete!");
-        }
-    }
+            uint32_t Hash;
+            void* pDetour;
+            RED4ext::OpcodeHandlers::Handler_t* pReal;
+            const char* Name;
+        };
 
-    {
-        const RED4ext::UniversalRelocPtr<uint8_t> func(CyberEngineTweaks::AddressHashes::CScript_LogError);
-        uint8_t* pLocation = func.GetAddr();
+        const std::array<LogHook, 5> cLogHooks{{
+            {CyberEngineTweaks::AddressHashes::CScript_Log, reinterpret_cast<void*>(&HookLog), &m_realLog, "CScript::Log"},
+            {CyberEngineTweaks::AddressHashes::CScript_LogError, reinterpret_cast<void*>(&HookLog), &m_realLogError, "CScript::LogError"},
+            {CyberEngineTweaks::AddressHashes::CScript_LogWarning, reinterpret_cast<void*>(&HookLog), &m_realLogWarning, "CScript::LogWarning"},
+            {CyberEngineTweaks::AddressHashes::CScript_LogChannel, reinterpret_cast<void*>(&HookLogChannel), &m_realLogChannel, "CScript::LogChannel"},
+            {CyberEngineTweaks::AddressHashes::CScript_LogChannelWarning, reinterpret_cast<void*>(&HookLogChannel), &m_realLogChannelWarning, "CScript::LogChannelWarning"},
+        }};
 
-        if (pLocation)
+        TiltedPhoques::Vector<uint8_t*> hookedLocations;
+        for (const auto& [cHash, pDetour, pReal, cpName] : cLogHooks)
         {
-            if (MH_CreateHook(pLocation, reinterpret_cast<void*>(&HookLog), reinterpret_cast<void**>(&m_realLogError)) != MH_OK || MH_EnableHook(pLocation) != MH_OK)
-                Log::Error("Could not hook CScript::Log function!");
+            const RED4ext::UniversalRelocPtr<uint8_t> func(cHash);
+            uint8_t* pLocation = func.GetAddr();
+
+            if (!pLocation)
+                continue;
+
+            if (std::ranges::find(hookedLocations, pLocation) != hookedLocations.end())
+            {
+                Log::Info("{} function shares its address with an already hooked log function.", cpName);
+                continue;
+            }
+
+            if (MH_CreateHook(pLocation, pDetour, reinterpret_cast<void**>(pReal)) != MH_OK || MH_EnableHook(pLocation) != MH_OK)
+                Log::Error("Could not hook {} function!", cpName);
             else
-                Log::Info("CScript::Log function hook complete!");
-        }
-    }
-
-    {
-        const RED4ext::UniversalRelocPtr<uint8_t> func(CyberEngineTweaks::AddressHashes::CScript_LogWarning);
-        uint8_t* pLocation = func.GetAddr();
-
-        if (pLocation)
-        {
-            if (MH_CreateHook(pLocation, reinterpret_cast<void*>(&HookLog), reinterpret_cast<void**>(&m_realLogWarning)) != MH_OK || MH_EnableHook(pLocation) != MH_OK)
-                Log::Error("Could not hook CScript::Log function!");
-            else
-                Log::Info("CScript::Log function hook complete!");
-        }
-    }
-
-    {
-        const RED4ext::UniversalRelocPtr<uint8_t> func(CyberEngineTweaks::AddressHashes::CScript_LogChannel);
-        uint8_t* pLocation = func.GetAddr();
-
-        if (pLocation)
-        {
-            if (MH_CreateHook(pLocation, reinterpret_cast<void*>(&HookLogChannel), reinterpret_cast<void**>(&m_realLogChannel)) != MH_OK || MH_EnableHook(pLocation) != MH_OK)
-                Log::Error("Could not hook CScript::LogChannel function!");
-            else
-                Log::Info("CScript::LogChannel function hook complete!");
-        }
-    }
-
-    {
-        const RED4ext::UniversalRelocPtr<uint8_t> func(CyberEngineTweaks::AddressHashes::CScript_LogChannelWarning);
-        uint8_t* pLocation = func.GetAddr();
-
-        if (pLocation)
-        {
-            if (MH_CreateHook(pLocation, reinterpret_cast<void*>(&HookLogChannel), reinterpret_cast<void**>(&m_realLogChannelWarning)) != MH_OK || MH_EnableHook(pLocation) != MH_OK)
-                Log::Error("Could not hook CScript::LogChannelWarning function!");
-            else
-                Log::Info("CScript::LogChannel function hook complete!");
+            {
+                hookedLocations.push_back(pLocation);
+                Log::Info("{} function hook complete!", cpName);
+            }
         }
     }
 
@@ -455,6 +460,22 @@ void LuaVM::Hook()
             else
             {
                 Log::Info("CScript::TranslateBytecode function hook complete!");
+            }
+        }
+    }
+
+    {
+        const RED4ext::UniversalRelocPtr<uint8_t> func(CyberEngineTweaks::AddressHashes::CScript_RebuildRuntimeData);
+        uint8_t* pLocation = func.GetAddr();
+
+        if (pLocation)
+        {
+            if (MH_CreateHook(pLocation, reinterpret_cast<LPVOID>(HookRebuildRuntimeData), reinterpret_cast<void**>(&m_realRebuildRuntimeData)) != MH_OK ||
+                MH_EnableHook(pLocation) != MH_OK)
+                Log::Error("Could not hook CScript::RebuildRuntimeData function!");
+            else
+            {
+                Log::Info("CScript::RebuildRuntimeData function hook complete!");
             }
         }
     }
