@@ -9,6 +9,9 @@ struct TweakDB
 {
     TweakDB(const TiltedPhoques::Lockable<sol::state, std::recursive_mutex>::Ref& aLua);
 
+    // Drops everything CET knows about the TweakDB contents, must be called when the game reloads it.
+    static void Reset();
+
     void DebugStats();
     sol::object GetRecords(const std::string& acRecordTypeName) const;
     sol::object GetRecordByName(const std::string& acRecordName) const;

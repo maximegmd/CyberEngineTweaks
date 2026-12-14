@@ -21,6 +21,15 @@ TweakDB::TweakDB(const TiltedPhoques::Lockable<sol::state, std::recursive_mutex>
         s_flatPool = TiltedPhoques::MakeUnique<FlatPool>();
 }
 
+void TweakDB::Reset()
+{
+    if (s_flatPool)
+        s_flatPool->Reset();
+
+    std::lock_guard _(s_mutex);
+    s_createdRecords.clear();
+}
+
 void TweakDB::DebugStats()
 {
     auto* pTDB = RED4ext::TweakDB::Get();
