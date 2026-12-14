@@ -332,7 +332,7 @@ void Overlay::DrawToolbar()
     if (ImGui::BeginMainMenuBar())
     {
 
-        ImGui::Text(std::format("CyberEngineTweaks v{}", CET_GIT_TAG).c_str());
+        ImGui::Text(std::format("CyberEngineTweaks {}", CET_GIT_TAG).c_str());
 
         ImGui::Separator();
 
