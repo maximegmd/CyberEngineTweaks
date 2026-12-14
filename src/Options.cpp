@@ -47,6 +47,64 @@ void FontSettings::ResetToDefaults()
     *this = {};
 }
 
+std::span<const FontLanguageInfo> FontSettings::GetSupportedLanguages() noexcept
+{
+    static constexpr ImWchar s_cArabicGlyphRanges[] = {
+        0x0020, 0x00FF, 0x0600, 0x06FF, 0x0750, 0x077F, 0x08A0, 0x08FF, 0xFB50, 0xFDFF, 0xFE70, 0xFEFF, 0,
+    };
+
+    static constexpr FontLanguageInfo s_cLanguages[] = {
+        {"Default", "System Default", L"NotoSans-Regular.ttf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesDefault(); }},
+        {"Arabic", "Arabic", L"NotoSansArabic-Regular.ttf", [](ImFontAtlas&) -> const ImWchar* { return s_cArabicGlyphRanges; }, {MAKELANGID(LANG_ARABIC, SUBLANG_DEFAULT)}},
+        {"ChineseFull", "Chinese (Traditional)", L"NotoSansTC-Regular.otf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesChineseFull(); }, {MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_TRADITIONAL)}},
+        {"ChineseSimplifiedCommon", "Chinese (Simplified)", L"NotoSansSC-Regular.otf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesChineseSimplifiedCommon(); }, {MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED)}},
+        {"Japanese", "Japanese", L"NotoSansJP-Regular.otf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesJapanese(); }, {MAKELANGID(LANG_JAPANESE, SUBLANG_DEFAULT)}},
+        {"Korean", "Korean", L"NotoSansKR-Regular.otf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesKorean(); }, {MAKELANGID(LANG_KOREAN, SUBLANG_DEFAULT)}},
+        {"Cyrillic", "Cyrillic", L"NotoSans-Regular.ttf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesCyrillic(); }, {MAKELANGID(LANG_BELARUSIAN, SUBLANG_DEFAULT), MAKELANGID(LANG_RUSSIAN, SUBLANG_DEFAULT)}},
+        {"Thai", "Thai", L"NotoSansThai-Regular.ttf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesThai(); }, {MAKELANGID(LANG_THAI, SUBLANG_DEFAULT)}},
+        {"Vietnamese", "Vietnamese", L"NotoSans-Regular.ttf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesVietnamese(); }, {MAKELANGID(LANG_VIETNAMESE, SUBLANG_DEFAULT)}},
+    };
+    return s_cLanguages;
+}
+
+const FontLanguageInfo* FontSettings::FindLanguage(std::string_view aLanguage) noexcept
+{
+    for (const auto& language : GetSupportedLanguages())
+    {
+        if (language.Key == aLanguage)
+            return &language;
+    }
+    return nullptr;
+}
+
+const FontLanguageInfo& FontSettings::ResolveLanguage(std::string_view aLanguage, LANGID aSystemLangId)
+{
+    const auto languages = GetSupportedLanguages();
+    if (const auto* pLanguage = FindLanguage(aLanguage))
+    {
+        if (pLanguage->Key != "Default")
+            return *pLanguage;
+    }
+    else
+    {
+        Log::Warn("FontSettings::ResolveLanguage() - Unknown font language '{}', falling back to system default.", aLanguage);
+    }
+
+    if (aSystemLangId != 0)
+    {
+        for (const auto& language : languages)
+        {
+            for (const auto langId : language.LangIds)
+            {
+                if (langId == aSystemLangId || (PRIMARYLANGID(langId) == LANG_ARABIC && PRIMARYLANGID(aSystemLangId) == LANG_ARABIC))
+                    return language;
+            }
+        }
+    }
+
+    return languages[0];
+}
+
 void DeveloperSettings::Load(const nlohmann::json& aConfig)
 {
     RemoveDeadBindings = aConfig.value("remove_dead_bindings", RemoveDeadBindings);

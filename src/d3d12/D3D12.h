@@ -15,6 +15,7 @@ struct D3D12
     ~D3D12();
 
     void ReloadFonts();
+    void RequestFontReload();
 
     void SetTrapInputInImGui(const bool acEnabled);
     void DelayedSetTrapInputInImGui(const bool acEnabled);
@@ -43,6 +44,7 @@ protected:
     bool ResetState(const bool acDestroyContext = false);
     bool Initialize();
     bool InitializeImGui(size_t aBuffersCounts);
+    bool FlushCommandQueue();
 
     void PrepareUpdate();
     void Update();
@@ -81,4 +83,5 @@ private:
     std::array<ImDrawData, 3> m_imguiDrawDataBuffers;
     std::atomic_bool m_delayedTrapInput{false};
     std::atomic_bool m_delayedTrapInputState{false};
+    std::atomic_bool m_reloadFonts{false};
 };
