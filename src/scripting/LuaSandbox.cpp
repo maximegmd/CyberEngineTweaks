@@ -275,12 +275,11 @@ void LuaSandbox::InitializeExtraLibsForSandbox(Sandbox& aSandbox, const sol::sta
 {
     auto& sbEnv = aSandbox.GetEnvironment();
     const auto& cSBRootPath = aSandbox.GetRootPath();
-    auto globals = acpState.globals();
     sol::state_view stateView = acpState;
 
-    // copy extra whitelisted libs from global table
+    // copy extra whitelisted libs from sandbox base globals (m_globals)
     for (const auto* cKey : s_cGlobalExtraLibsWhitelist)
-        sbEnv[cKey] = DeepCopySolObject(globals[cKey].get<sol::object>(), acpState);
+        sbEnv[cKey] = DeepCopySolObject(m_globals.get<sol::object>(cKey), acpState);
 
     sol::table imgui = sbEnv["ImGui"];
 
@@ -289,15 +288,28 @@ void LuaSandbox::InitializeExtraLibsForSandbox(Sandbox& aSandbox, const sol::sta
         if (!GetImGuiAvailable())
             return std::make_tuple(nullptr, make_object(stateView, "Tried to use ImGui outside of allowed events!"));
 
-        const auto previousCurrentPath = std::filesystem::current_path();
-        current_path(cSBRootPath);
+        struct CurrentPathGuard
+        {
+            std::filesystem::path m_previousPath{std::filesystem::current_path()};
+            ~CurrentPathGuard()
+            {
+                std::error_code ec;
+                std::filesystem::current_path(m_previousPath, ec);
+            }
+        } pathGuard;
+
+        std::filesystem::current_path(cSBRootPath);
 
         const auto path = GetLuaPath(acPath, cSBRootPath, false);
+        if (path.empty())
+        {
+            spdlog::debug("ImGui.LoadTexture('{}') - GetLuaPath failed (root: '{}')", acPath, UTF16ToUTF8(cSBRootPath.native()));
+            return std::make_tuple(nullptr, make_object(stateView, fmt::format("Failed to load '{}'", acPath)));
+        }
+
         auto texture = Texture::Load(UTF16ToUTF8(path.native()));
         if (!texture)
             return std::make_tuple(nullptr, make_object(stateView, fmt::format("Failed to load '{}'", acPath)));
-
-        current_path(previousCurrentPath);
 
         return std::make_tuple(texture, sol::nil);
     };

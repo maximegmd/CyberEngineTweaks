@@ -5,6 +5,7 @@
 #include "Texture.h"
 
 #include "CET.h"
+#include <Utils.h>
 
 void Texture::BindTexture(sol::table& aTable)
 {
@@ -24,22 +25,45 @@ std::shared_ptr<Texture> Texture::Load(const std::string& acPath)
 {
     auto d3d_device = CET::Get().GetD3D12().GetDevice();
     if (d3d_device == nullptr)
-        return {};
-
-    auto [srvCpuHandle, srvGpuHandle] = CET::Get().GetD3D12().CreateTextureDescriptor();
-
-    if (srvCpuHandle.ptr == 0 || srvGpuHandle.ptr == 0)
     {
-        spdlog::error("maximum number of textures reached!");
+        spdlog::error("Texture::Load('{}') - D3D12 device is null!", acPath);
         return {};
     }
 
-    // Load from disk into a raw RGBA buffer
+    // Load from disk into a raw RGBA buffer (UTF-16 path safe, non-throwing)
+    const std::filesystem::path filePath(UTF8ToUTF16(acPath));
+    std::vector<char> fileBytes;
+    if (!filePath.empty())
+    {
+        std::ifstream file(filePath, std::ios::binary | std::ios::ate);
+        if (file.is_open())
+        {
+            const auto fileSize = file.tellg();
+            if (fileSize > 0)
+            {
+                fileBytes.resize(static_cast<size_t>(fileSize));
+                file.seekg(0, std::ios::beg);
+                if (!file.read(fileBytes.data(), fileSize))
+                    fileBytes.clear();
+            }
+        }
+    }
+
+    if (fileBytes.empty())
+    {
+        spdlog::error("Texture::Load('{}') - failed to read file!", acPath);
+        return {};
+    }
+
     int image_width = 0;
     int image_height = 0;
-    unsigned char* image_data = stbi_load(acPath.c_str(), &image_width, &image_height, nullptr, 4);
+    unsigned char* image_data = stbi_load_from_memory(
+        reinterpret_cast<const stbi_uc*>(fileBytes.data()), static_cast<int>(fileBytes.size()), &image_width, &image_height, nullptr, 4);
     if (image_data == nullptr)
+    {
+        spdlog::error("Texture::Load('{}') - stbi_load_from_memory failed: {}", acPath, stbi_failure_reason() ? stbi_failure_reason() : "unknown reason");
         return {};
+    }
 
     // Create texture resource
     D3D12_HEAP_PROPERTIES props = {};
@@ -62,7 +86,13 @@ std::shared_ptr<Texture> Texture::Load(const std::string& acPath)
     desc.Flags = D3D12_RESOURCE_FLAG_NONE;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> pTexture = nullptr;
-    d3d_device->CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&pTexture));
+    HRESULT hr = d3d_device->CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&pTexture));
+    if (FAILED(hr) || !pTexture)
+    {
+        spdlog::error("Texture::Load('{}') - CreateCommittedResource (texture {}x{}) failed with HRESULT 0x{:08X}", acPath, image_width, image_height, static_cast<uint32_t>(hr));
+        stbi_image_free(image_data);
+        return {};
+    }
 
     // Create a temporary upload resource to move the data in
     UINT uploadPitch = (image_width * 4 + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1u) & ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1u);
@@ -84,17 +114,28 @@ std::shared_ptr<Texture> Texture::Load(const std::string& acPath)
     props.MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> uploadBuffer = nullptr;
-    HRESULT hr = d3d_device->CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&uploadBuffer));
-    IM_ASSERT(SUCCEEDED(hr));
+    hr = d3d_device->CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&uploadBuffer));
+    if (FAILED(hr) || !uploadBuffer)
+    {
+        spdlog::error("Texture::Load('{}') - CreateCommittedResource (upload buffer) failed with HRESULT 0x{:08X}", acPath, static_cast<uint32_t>(hr));
+        stbi_image_free(image_data);
+        return {};
+    }
 
     // Write pixels into the upload resource
     void* mapped = nullptr;
-    D3D12_RANGE range = {0, uploadSize};
-    hr = uploadBuffer->Map(0, &range, &mapped);
-    IM_ASSERT(SUCCEEDED(hr));
+    const D3D12_RANGE readRange = {0, 0};
+    hr = uploadBuffer->Map(0, &readRange, &mapped);
+    if (FAILED(hr) || !mapped)
+    {
+        spdlog::error("Texture::Load('{}') - uploadBuffer->Map failed with HRESULT 0x{:08X}", acPath, static_cast<uint32_t>(hr));
+        stbi_image_free(image_data);
+        return {};
+    }
     for (int y = 0; y < image_height; y++)
         memcpy(static_cast<char*>(mapped) + y * uploadPitch, image_data + y * image_width * 4, image_width * 4);
-    uploadBuffer->Unmap(0, &range);
+    const D3D12_RANGE writtenRange = {0, uploadSize};
+    uploadBuffer->Unmap(0, &writtenRange);
 
     // Copy the upload resource content into the real resource
     D3D12_TEXTURE_COPY_LOCATION srcLocation = {};
@@ -122,10 +163,20 @@ std::shared_ptr<Texture> Texture::Load(const std::string& acPath)
     // Create a temporary command queue to do the copy with
     Microsoft::WRL::ComPtr<ID3D12Fence> fence = nullptr;
     hr = d3d_device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence));
-    IM_ASSERT(SUCCEEDED(hr));
+    if (FAILED(hr) || !fence)
+    {
+        spdlog::error("Texture::Load('{}') - CreateFence failed with HRESULT 0x{:08X}", acPath, static_cast<uint32_t>(hr));
+        stbi_image_free(image_data);
+        return {};
+    }
 
     HANDLE event = CreateEvent(nullptr, 0, 0, nullptr);
-    IM_ASSERT(event != nullptr);
+    if (event == nullptr)
+    {
+        spdlog::error("Texture::Load('{}') - CreateEvent failed with error {}", acPath, GetLastError());
+        stbi_image_free(image_data);
+        return {};
+    }
 
     D3D12_COMMAND_QUEUE_DESC queueDesc = {};
     queueDesc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
@@ -134,39 +185,80 @@ std::shared_ptr<Texture> Texture::Load(const std::string& acPath)
 
     Microsoft::WRL::ComPtr<ID3D12CommandQueue> cmdQueue = nullptr;
     hr = d3d_device->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&cmdQueue));
-    IM_ASSERT(SUCCEEDED(hr));
+    if (FAILED(hr) || !cmdQueue)
+    {
+        spdlog::error("Texture::Load('{}') - CreateCommandQueue failed with HRESULT 0x{:08X}", acPath, static_cast<uint32_t>(hr));
+        CloseHandle(event);
+        stbi_image_free(image_data);
+        return {};
+    }
 
     Microsoft::WRL::ComPtr<ID3D12CommandAllocator> cmdAlloc = nullptr;
     hr = d3d_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&cmdAlloc));
-    IM_ASSERT(SUCCEEDED(hr));
+    if (FAILED(hr) || !cmdAlloc)
+    {
+        spdlog::error("Texture::Load('{}') - CreateCommandAllocator failed with HRESULT 0x{:08X}", acPath, static_cast<uint32_t>(hr));
+        CloseHandle(event);
+        stbi_image_free(image_data);
+        return {};
+    }
 
     Microsoft::WRL::ComPtr<ID3D12GraphicsCommandList> cmdList = nullptr;
     hr = d3d_device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, cmdAlloc.Get(), nullptr, IID_PPV_ARGS(&cmdList));
-    IM_ASSERT(SUCCEEDED(hr));
+    if (FAILED(hr) || !cmdList)
+    {
+        spdlog::error("Texture::Load('{}') - CreateCommandList failed with HRESULT 0x{:08X}", acPath, static_cast<uint32_t>(hr));
+        CloseHandle(event);
+        stbi_image_free(image_data);
+        return {};
+    }
 
     cmdList->CopyTextureRegion(&dstLocation, 0, 0, 0, &srcLocation, nullptr);
     cmdList->ResourceBarrier(1, &barrier);
 
     hr = cmdList->Close();
-    IM_ASSERT(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        spdlog::error("Texture::Load('{}') - cmdList->Close failed with HRESULT 0x{:08X}", acPath, static_cast<uint32_t>(hr));
+        CloseHandle(event);
+        stbi_image_free(image_data);
+        return {};
+    }
 
     // Execute the copy
     ID3D12CommandList* commandLists[] = {cmdList.Get()};
     cmdQueue->ExecuteCommandLists(1, commandLists);
     hr = cmdQueue->Signal(fence.Get(), 1);
-    IM_ASSERT(SUCCEEDED(hr));
+    if (FAILED(hr))
+    {
+        spdlog::error("Texture::Load('{}') - cmdQueue->Signal failed with HRESULT 0x{:08X}", acPath, static_cast<uint32_t>(hr));
+        CloseHandle(event);
+        stbi_image_free(image_data);
+        return {};
+    }
 
     // Wait for everything to complete
-    fence->SetEventOnCompletion(1, event);
+    hr = fence->SetEventOnCompletion(1, event);
+    if (FAILED(hr))
+    {
+        spdlog::error("Texture::Load('{}') - fence->SetEventOnCompletion failed with HRESULT 0x{:08X}", acPath, static_cast<uint32_t>(hr));
+        CloseHandle(event);
+        stbi_image_free(image_data);
+        return {};
+    }
     WaitForSingleObject(event, INFINITE);
 
     // Tear down our temporary command queue and release the upload resource
-    cmdList->Release();
-    cmdAlloc->Release();
-    cmdQueue->Release();
     CloseHandle(event);
-    fence->Release();
-    uploadBuffer->Release();
+
+    // Allocate descriptor only after upload succeeds to avoid leaking descriptor slots on failure
+    auto [srvCpuHandle, srvGpuHandle] = CET::Get().GetD3D12().CreateTextureDescriptor();
+    if (srvCpuHandle.ptr == 0 || srvGpuHandle.ptr == 0)
+    {
+        spdlog::error("Texture::Load('{}') - maximum number of textures reached!", acPath);
+        stbi_image_free(image_data);
+        return {};
+    }
 
     // Create a shader resource view for the texture
     D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc;
