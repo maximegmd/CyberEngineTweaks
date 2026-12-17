@@ -171,20 +171,27 @@ void VKBindings::Load()
             for (auto& mod : config.items())
             {
                 const auto& modName{mod.key()};
-                const auto concatPoint = modName.find('.');
-                if (concatPoint < modName.length())
+                const auto& value{mod.value()};
+                if (value.is_object())
+                {
+                    // load new config type
+                    for (auto& bind : value.items())
+                    {
+                        if (bind.value().is_number())
+                            m_modIdToBinds[modName][bind.key()] = bind.value();
+                        else
+                            Log::Warn("VKBindings::Load() - skipping {}.{}, its value is not a number", modName, bind.key());
+                    }
+                }
+                else if (const auto concatPoint = modName.find('.'); concatPoint < modName.length() && value.is_number())
                 {
                     // load old config type
                     auto modBindName = modName.substr(0, concatPoint);
                     auto modBindId = modName.substr(concatPoint + 1);
-                    m_modIdToBinds[modBindName][modBindId] = mod.value();
+                    m_modIdToBinds[modBindName][modBindId] = value;
                 }
                 else
-                {
-                    // load new config type
-                    for (auto& bind : mod.value().items())
-                        m_modIdToBinds[modName][bind.key()] = bind.value();
-                }
+                    Log::Warn("VKBindings::Load() - skipping {}, not a recognized binding entry", modName);
             }
         }
     }

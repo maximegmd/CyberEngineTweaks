@@ -7,7 +7,7 @@ struct Image
 {
     void Initialize();
 
-    static std::tuple<uint32_t, uint16_t> GetSupportedVersion() noexcept { return std::make_tuple(2, 50); }
+    static std::tuple<uint32_t, uint16_t> GetSupportedVersion() noexcept { return std::make_tuple(2, 51); }
 
     static bool IsVettedBuild(const RED4ext::v1::FileVer& acFileVersion) noexcept;
 

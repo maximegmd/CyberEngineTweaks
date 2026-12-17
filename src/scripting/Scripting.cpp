@@ -90,10 +90,9 @@ void Scripting::Initialize()
             luaVm,
             [this, original](sol::variadic_args aVariadicArgs, sol::this_environment aThisEnv) -> sol::variadic_results
             {
-                const sol::environment cEnv = aThisEnv;
-                const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
                 if (!m_sandbox.GetImGuiAvailable())
                 {
+                    const auto logger = Scripting::GetLogger(aThisEnv);
                     logger->error("Tried to call ImGui from invalid event!");
                     throw "Tried to call ImGui from invalid event!";
                 }
@@ -374,17 +373,17 @@ void Scripting::PostInitializeScripting()
 
     globals["Override"] = [this](const std::string& acTypeName, const std::string& acFullName, sol::protected_function aFunction, sol::this_environment aThisEnv) -> void
     {
-        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv, true);
+        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv ? static_cast<sol::environment&>(aThisEnv) : sol::environment{}, true);
     };
 
     globals["ObserveBefore"] = [this](const std::string& acTypeName, const std::string& acFullName, sol::protected_function aFunction, sol::this_environment aThisEnv) -> void
     {
-        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv, false, false);
+        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv ? static_cast<sol::environment&>(aThisEnv) : sol::environment{}, false, false);
     };
 
     globals["ObserveAfter"] = [this](const std::string& acTypeName, const std::string& acFullName, sol::protected_function aFunction, sol::this_environment aThisEnv) -> void
     {
-        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv, false, true);
+        m_override.Override(acTypeName, acFullName, aFunction, aThisEnv ? static_cast<sol::environment&>(aThisEnv) : sol::environment{}, false, true);
     };
 
     globals["Observe"] = globals["ObserveBefore"];
@@ -398,13 +397,13 @@ void Scripting::PostInitializeScripting()
         [this](const sol::object& aSpec, sol::this_state aState, sol::this_environment aEnv) -> sol::object
         {
             auto locledState = m_lua.Lock();
-            return {aState, sol::in_place, NativeProxy(m_lua.AsRef(), aEnv, aSpec)};
+            return {aState, sol::in_place, NativeProxy(m_lua.AsRef(), aEnv ? static_cast<sol::environment&>(aEnv) : sol::environment{}, aSpec)};
         },
         [this](const std::string& aInterface, const sol::object& aSpec, sol::this_state aState,
                sol::this_environment aEnv) -> sol::object
         {
             auto locledState = m_lua.Lock();
-            return {aState, sol::in_place, NativeProxy(m_lua.AsRef(), aEnv, aInterface, aSpec)};
+            return {aState, sol::in_place, NativeProxy(m_lua.AsRef(), aEnv ? static_cast<sol::environment&>(aEnv) : sol::environment{}, aInterface, aSpec)};
         });
 
     globals["NewObject"] = [this](const std::string& acName, sol::this_environment aEnv) -> sol::object
@@ -414,8 +413,7 @@ void Scripting::PostInitializeScripting()
 
         if (!pType)
         {
-            const sol::environment cEnv = aEnv;
-            const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+            const auto logger = Scripting::GetLogger(aEnv);
             logger->info("Type '{}' not found.", acName);
             return sol::nil;
         }
@@ -467,8 +465,7 @@ void Scripting::PostInitializeScripting()
                 Log::Info(name.ToString());
                 count++;
             });
-        const sol::environment cEnv = aThisEnv;
-        const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+        const auto logger = Scripting::GetLogger(aThisEnv);
         logger->info("Dumped {} types", count);
     };
 
@@ -503,18 +500,28 @@ void Scripting::PostInitializeTweakDB()
     auto& luaVm = lua.Get();
     auto& globals = m_sandbox.GetGlobals();
 
-    luaVm.new_usertype<TweakDB>(
-        "__TweakDB", sol::meta_function::construct, sol::no_constructor, "DebugStats", &TweakDB::DebugStats, "GetRecords", &TweakDB::GetRecords, "GetRecord",
-        overload(&TweakDB::GetRecordByName, &TweakDB::GetRecord), "Query", overload(&TweakDB::QueryByName, &TweakDB::Query), "GetFlat",
-        overload(&TweakDB::GetFlatByName, &TweakDB::GetFlat), "SetFlats", overload(&TweakDB::SetFlatsByName, &TweakDB::SetFlats), "SetFlat",
-        overload(&TweakDB::SetTypedFlat, &TweakDB::SetTypedFlatByName, &TweakDB::SetFlatByNameAutoUpdate, &TweakDB::SetFlatAutoUpdate), "SetFlatNoUpdate",
-        overload(&TweakDB::SetFlatByName, &TweakDB::SetFlat), "Update", overload(&TweakDB::UpdateRecordByName, &TweakDB::UpdateRecordByID, &TweakDB::UpdateRecord), "CreateRecord",
-        overload(&TweakDB::CreateRecordToID, &TweakDB::CreateRecord), "CloneRecord", overload(&TweakDB::CloneRecordByName, &TweakDB::CloneRecordToID, &TweakDB::CloneRecord),
-        "DeleteRecord", overload(&TweakDB::DeleteRecordByID, &TweakDB::DeleteRecord));
+    // The game reloads TweakDB when it applies mod.io mods, so this can be called more than once.
+    if (luaVm["__TweakDB"] == sol::nil)
+    {
+        luaVm.new_usertype<TweakDB>(
+            "__TweakDB", sol::meta_function::construct, sol::no_constructor, "DebugStats", &TweakDB::DebugStats, "GetRecords", &TweakDB::GetRecords, "GetRecord",
+            overload(&TweakDB::GetRecordByName, &TweakDB::GetRecord), "Query", overload(&TweakDB::QueryByName, &TweakDB::Query), "GetFlat",
+            overload(&TweakDB::GetFlatByName, &TweakDB::GetFlat), "SetFlats", overload(&TweakDB::SetFlatsByName, &TweakDB::SetFlats), "SetFlat",
+            overload(&TweakDB::SetTypedFlat, &TweakDB::SetTypedFlatByName, &TweakDB::SetFlatByNameAutoUpdate, &TweakDB::SetFlatAutoUpdate), "SetFlatNoUpdate",
+            overload(&TweakDB::SetFlatByName, &TweakDB::SetFlat), "Update", overload(&TweakDB::UpdateRecordByName, &TweakDB::UpdateRecordByID, &TweakDB::UpdateRecord), "CreateRecord",
+            overload(&TweakDB::CreateRecordToID, &TweakDB::CreateRecord), "CloneRecord", overload(&TweakDB::CloneRecordByName, &TweakDB::CloneRecordToID, &TweakDB::CloneRecord),
+            "DeleteRecord", overload(&TweakDB::DeleteRecordByID, &TweakDB::DeleteRecord));
 
-    globals["TweakDB"] = TweakDB(m_lua.AsRef());
+        globals["TweakDB"] = TweakDB(m_lua.AsRef());
 
-    m_sandbox.PostInitializeTweakDB();
+        m_sandbox.PostInitializeTweakDB();
+    }
+    else
+    {
+        // Offsets collected from the previous flat buffer are no longer valid. Also don't register
+        // the usertype again, mods may still hold an instance of the one that would be destroyed.
+        TweakDB::Reset();
+    }
 
     // Due to how TweakDB modifications are implemented in CET, some REDengine functions may attempt to allocate
     // new data in the buffer. But these functions don't resize the buffer, so they can get out of bounds and crash.
@@ -696,8 +703,7 @@ sol::object Scripting::Index(const std::string& acName, sol::this_state aState, 
         }
         else
         {
-            const sol::environment cEnv = aEnv;
-            auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+            auto logger = Scripting::GetLogger(aEnv);
             logger->error("Error: {}", errorMessage);
         }
 
@@ -722,14 +728,33 @@ sol::object Scripting::GetSingletonHandle(const std::string& acName, sol::this_e
     auto* pType = pRtti->GetClass(RED4ext::FNV1a64(acName.c_str()));
     if (!pType)
     {
-        const sol::environment cEnv = aThisEnv;
-        const auto logger = cEnv["__logger"].get<std::shared_ptr<spdlog::logger>>();
+        const auto logger = Scripting::GetLogger(aThisEnv);
         logger->info("Type '{}' not found.", acName);
         return sol::nil;
     }
 
     const auto result = m_singletons.emplace(std::make_pair(acName, SingletonReference{m_lua.AsRef(), pType}));
     return make_object(luaState, result.first->second);
+}
+
+std::shared_ptr<spdlog::logger> Scripting::GetLogger(const sol::this_environment& acThisEnv)
+{
+    // After a tail call or pcall(f, ...) the frame sol reads may not be the mod's own, so its environment has no logger.
+    if (acThisEnv)
+        return GetLogger(static_cast<const sol::environment&>(acThisEnv));
+
+    return spdlog::get("scripting");
+}
+
+std::shared_ptr<spdlog::logger> Scripting::GetLogger(const sol::environment& acEnv)
+{
+    if (acEnv.valid())
+    {
+        if (const auto logger = acEnv["__logger"].get<sol::optional<std::shared_ptr<spdlog::logger>>>(); logger && *logger)
+            return *logger;
+    }
+
+    return spdlog::get("scripting");
 }
 
 size_t Scripting::Size(RED4ext::rtti::IType* apRttiType)
