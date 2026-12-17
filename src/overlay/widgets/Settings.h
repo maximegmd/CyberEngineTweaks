@@ -21,7 +21,7 @@ protected:
     WidgetResult OnPopup() override;
 
 private:
-    void UpdateAndDrawSetting(const std::string& acLabel, const std::string& acTooltip, bool& aCurrent, const bool& acSaved);
+    void UpdateAndDrawSetting(const std::string& acLabel, const std::string& acTooltip, bool& aCurrent, const bool& acSaved, bool aDisabled = false);
 
     PatchesSettings m_patches;
     DeveloperSettings m_developer;

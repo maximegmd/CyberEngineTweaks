@@ -55,6 +55,9 @@ void DeveloperSettings::Load(const nlohmann::json& aConfig)
     MaxLinesConsoleHistory = aConfig.value("max_lines_console_history", MaxLinesConsoleHistory);
     PersistentConsole = aConfig.value("persistent_console", PersistentConsole);
     EnableJIT = aConfig.value("enable_jit", EnableJIT);
+    EnableWindowDocking = aConfig.value("enable_window_docking", EnableWindowDocking);
+    EnableScreenDocking = aConfig.value("enable_screen_docking", EnableScreenDocking);
+    DockOnlyWithShift = aConfig.value("dock_only_with_shift", DockOnlyWithShift);
 
     // set global "Enable ImGui Assertions"
     g_ImGuiAssertionsEnabled = EnableImGuiAssertions;
@@ -66,7 +69,8 @@ nlohmann::json DeveloperSettings::Save() const
     g_ImGuiAssertionsEnabled = EnableImGuiAssertions;
 
     return {{"remove_dead_bindings", RemoveDeadBindings},          {"enable_imgui_assertions", EnableImGuiAssertions}, {"dump_game_options", DumpGameOptions},
-            {"max_lines_console_history", MaxLinesConsoleHistory}, {"persistent_console", PersistentConsole},          {"enable_jit", EnableJIT}};
+            {"max_lines_console_history", MaxLinesConsoleHistory}, {"persistent_console", PersistentConsole},          {"enable_jit", EnableJIT},
+            {"enable_window_docking", EnableWindowDocking},        {"enable_screen_docking", EnableScreenDocking}, {"dock_only_with_shift", DockOnlyWithShift}};
 }
 
 void DeveloperSettings::ResetToDefaults()

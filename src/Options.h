@@ -48,6 +48,9 @@ struct DeveloperSettings
     uint64_t MaxLinesConsoleHistory{1000};
     bool PersistentConsole{true};
     bool EnableJIT{true};
+    bool EnableWindowDocking{true};
+    bool EnableScreenDocking{true};
+    bool DockOnlyWithShift{false};
 };
 
 struct Options
