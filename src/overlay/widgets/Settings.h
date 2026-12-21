@@ -36,4 +36,5 @@ private:
     TChangedCBResult m_popupResult{TChangedCBResult::APPLY};
     bool m_madeChanges{false};
     bool m_openChangesModal{true};
+    bool m_constructed{false};
 };

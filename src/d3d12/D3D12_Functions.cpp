@@ -214,14 +214,14 @@ bool D3D12::FlushCommandQueue()
     Microsoft::WRL::ComPtr<ID3D12Fence> fence;
     if (FAILED(m_pd3d12Device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence))))
     {
-        Log::Warn("D3D12::FlushCommandQueue() - Failed to create fence; skipping font reload.");
+        Log::Warn("D3D12::FlushCommandQueue() - Failed to create fence.");
         return false;
     }
 
     HANDLE event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
     if (!event)
     {
-        Log::Warn("D3D12::FlushCommandQueue() - Failed to create fence event; skipping font reload.");
+        Log::Warn("D3D12::FlushCommandQueue() - Failed to create fence event.");
         return false;
     }
 
@@ -233,11 +233,11 @@ bool D3D12::FlushCommandQueue()
         if (waitResult == WAIT_OBJECT_0)
             flushed = true;
         else
-            Log::Warn("D3D12::FlushCommandQueue() - Timed out waiting {} ms for GPU command queue (result: {}); skipping font reload.", cFlushTimeoutMs, waitResult);
+            Log::Warn("D3D12::FlushCommandQueue() - Timed out waiting {} ms for GPU command queue (result: {}).", cFlushTimeoutMs, waitResult);
     }
     else
     {
-        Log::Warn("D3D12::FlushCommandQueue() - Failed to signal GPU command queue; skipping font reload.");
+        Log::Warn("D3D12::FlushCommandQueue() - Failed to signal GPU command queue.");
     }
 
     CloseHandle(event);
@@ -343,15 +343,34 @@ void D3D12::Update()
     // swap staging ImGui buffer with render ImGui buffer
     {
         std::lock_guard _(m_imguiLock);
-        if (m_reloadFonts.exchange(false) && FlushCommandQueue())
+        if (m_reloadFonts.exchange(false))
         {
-            for (auto& drawData : m_imguiDrawDataBuffers)
+            if (FlushCommandQueue())
             {
-                for (auto i = 0; i < drawData.CmdListsCount; ++i)
-                    IM_DELETE(drawData.CmdLists[i]);
-                drawData.Clear();
+                m_fontReloadRetries = 0;
+                for (auto& drawData : m_imguiDrawDataBuffers)
+                {
+                    for (auto i = 0; i < drawData.CmdListsCount; ++i)
+                        IM_DELETE(drawData.CmdLists[i]);
+                    drawData.Clear();
+                }
+                ReloadFonts();
+                ImGui_ImplDX12_InvalidateDeviceObjects();
             }
-            ReloadFonts();
+            else
+            {
+                constexpr uint32_t cMaxFontReloadRetries = 3;
+                if (++m_fontReloadRetries <= cMaxFontReloadRetries)
+                {
+                    Log::Warn("D3D12::Update() - GPU command queue flush failed; retrying font reload ({}/{}).", m_fontReloadRetries, cMaxFontReloadRetries);
+                    m_reloadFonts = true;
+                }
+                else
+                {
+                    Log::Error("D3D12::Update() - GPU command queue flush failed after {} retries; aborting font reload.", cMaxFontReloadRetries);
+                    m_fontReloadRetries = 0;
+                }
+            }
         }
         ImGui_ImplDX12_NewFrame(m_pCommandQueue.Get());
         if (m_imguiDrawDataBuffers[1].Valid)

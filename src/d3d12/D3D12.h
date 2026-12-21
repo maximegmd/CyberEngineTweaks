@@ -84,4 +84,5 @@ private:
     std::atomic_bool m_delayedTrapInput{false};
     std::atomic_bool m_delayedTrapInputState{false};
     std::atomic_bool m_reloadFonts{false};
+    uint32_t m_fontReloadRetries{0};
 };

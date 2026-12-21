@@ -12,6 +12,7 @@ Settings::Settings(Options& aOptions, LuaVM& aVm)
     , m_vm(aVm)
 {
     Load();
+    m_constructed = true;
 }
 
 WidgetResult Settings::OnPopup()
@@ -139,11 +140,16 @@ void Settings::OnUpdate()
 
 void Settings::Load()
 {
+    const auto previousFont = m_options.Font;
+
     m_options.Load();
 
     m_patches = m_options.Patches;
     m_font = m_options.Font;
     m_developer = m_options.Developer;
+
+    if (m_constructed && m_options.Font != previousFont && CET::Get().GetD3D12().IsInitialized())
+        CET::Get().GetD3D12().RequestFontReload();
 }
 
 void Settings::Save() const
