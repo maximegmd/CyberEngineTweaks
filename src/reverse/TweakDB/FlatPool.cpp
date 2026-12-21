@@ -140,9 +140,24 @@ void* FlatPool::GetValuePtr(int32_t aOffset)
     return GetFlatData(aOffset).value;
 }
 
+void FlatPool::Reset()
+{
+    // Keep the pools themselves, their keys define supported types.
+    for (auto it = m_pools.begin(); it != m_pools.end(); ++it)
+        it.value().clear();
+
+    m_defaults.clear();
+    m_bufferEnd = 0;
+    m_offsetEnd = 0;
+}
+
 void FlatPool::Initialize()
 {
     const uintptr_t offsetEnd = m_tweakDb->flatDataBufferEnd - m_tweakDb->flatDataBuffer;
+
+    // The buffer only ever grows, unless TweakDB has been reloaded.
+    if (offsetEnd < m_offsetEnd)
+        Reset();
 
     if (m_offsetEnd == offsetEnd)
     {

@@ -18,3 +18,4 @@ vs2022/*
 vsxmake*/
 *.pyc
 src/config/*
+/reverse

@@ -329,11 +329,10 @@ void Overlay::DrawToolbar()
     auto& persistentState = m_persistentState.Overlay;
 
     ImGui::PushStyleColor(ImGuiCol_MenuBarBg, ImVec4(0.2f, 0.2f, 0.15f, 0.4f));
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, 15);
     if (ImGui::BeginMainMenuBar())
     {
 
-        ImGui::Text(std::format("CyberEngineTweaks v{}", CET_GIT_TAG).c_str());
+        ImGui::Text(std::format("CyberEngineTweaks {}", CET_GIT_TAG).c_str());
 
         ImGui::Separator();
 
@@ -381,10 +380,7 @@ void Overlay::DrawToolbar()
             m_vm.ReloadAllMods();
 
         ImGui::EndMainMenuBar();
-
-        ImGui::PopStyleColor();
-        ImGui::PopStyleVar();
     }
 
-    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
 }

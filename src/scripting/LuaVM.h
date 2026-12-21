@@ -7,13 +7,19 @@ typedef TweakDBID TDBID;
 
 struct UnknownString;
 
+namespace RED4ext
+{
+struct StringView;
+}
+
 using TSetMousePosition = BOOL(void*, HWND, long, long);
-using TTDBIDCtorDerive = TDBID*(const TDBID*, TDBID*, const char*);
+using TTDBIDCtorDerive = TDBID*(TDBID*, const RED4ext::StringView*, uint64_t);
 using TRunningStateRun = bool(uintptr_t, uintptr_t);
 using TShutdownStateRun = bool(uintptr_t, uintptr_t);
 using TSetLoadingState = uintptr_t(uintptr_t, int);
 using TTweakDBLoad = uint64_t(uintptr_t, bool, uintptr_t);
 using TTranslateBytecode = void(uintptr_t, uintptr_t);
+using TRebuildRuntimeData = void(void*);
 using TPlayerSpawned = uint64_t(uint64_t, uint64_t, uint64_t, uint64_t);
 
 struct TDBIDLookupEntry
@@ -69,10 +75,11 @@ protected:
     static void HookLog(RED4ext::IScriptable*, RED4ext::CStackFrame* apStack, void*, void*);
     static void HookLogChannel(RED4ext::IScriptable*, RED4ext::CStackFrame* apStack, void*, void*);
     static void HookTDBIDToStringDEBUG(RED4ext::IScriptable*, RED4ext::CStackFrame* apStack, void* apResult, void*);
-    static TDBID* HookTDBIDCtorDerive(TDBID* apBase, TDBID* apThis, const char* acpName);
+    static TDBID* HookTDBIDCtorDerive(TDBID* apResult, const RED4ext::StringView* acpName, uint64_t aBase);
     static uintptr_t HookSetLoadingState(uintptr_t aThis, int aState);
     static uint64_t HookTweakDBLoad(uintptr_t aThis, bool aUnk, uintptr_t aPath);
-    static void HookTranslateBytecode(uintptr_t aBinder, uintptr_t aData);
+    static void HookTranslateBytecode(uintptr_t aBinder, uintptr_t aFunction);
+    static void HookRebuildRuntimeData(void* apTypeSystem);
     static uint64_t HookPlayerSpawned(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4);
 
 private:
@@ -91,6 +98,7 @@ private:
     TSetLoadingState* m_realSetLoadingState{nullptr};
     TTweakDBLoad* m_realTweakDBLoad{nullptr};
     TTranslateBytecode* m_realTranslateBytecode{nullptr};
+    TRebuildRuntimeData* m_realRebuildRuntimeData{nullptr};
     TPlayerSpawned* m_realPlayerSpawned{nullptr};
 
     Scripting m_scripting;
@@ -98,6 +106,8 @@ private:
     bool m_initialized{false};
     bool m_drawBlocked{false};
     bool m_reload{false};
+    // Set while the game binds script bytecode, from the first function it loads until it rebuilds the runtime data.
+    bool m_scriptBindPending{false};
 
     D3D12& m_d3d12;
     std::chrono::time_point<std::chrono::high_resolution_clock> m_lastframe{std::chrono::high_resolution_clock::now()};

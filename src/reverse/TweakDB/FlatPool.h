@@ -17,6 +17,9 @@ public:
     RED4ext::CStackType GetData(int32_t aOffset);
     void* GetValuePtr(int32_t aOffset);
 
+    // Forgets all known offsets, must be called when TweakDB is reloaded.
+    void Reset();
+
     [[nodiscard]] bool IsFlatType(RED4ext::rtti::IType* aType) const;
     [[nodiscard]] bool IsFlatType(RED4ext::CName aTypeName) const;
 
