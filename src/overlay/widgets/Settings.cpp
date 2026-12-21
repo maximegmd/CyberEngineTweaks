@@ -85,8 +85,8 @@ void Settings::OnUpdate()
             {
                 const auto& fontSettings = m_options.Font;
                 UpdateAndDrawSetting(
-                    "Language", "Selects the font and character set used for rendering the CET overlay. This does not translate the UI.", m_font.Language,
-                    fontSettings.Language, FontSettings::GetSupportedLanguages());
+                    "Language", "Selects the font and character set used for rendering the CET overlay. This does not translate the UI.", m_font.Language, fontSettings.Language,
+                    FontSettings::GetSupportedLanguages());
 
                 ImGui::EndTable();
             }
@@ -182,8 +182,7 @@ void Settings::ResetToDefaults()
 
 namespace
 {
-template <typename TDrawControl>
-bool DrawSettingRow(const std::string& acLabel, const std::string& acTooltip, const bool acModified, TDrawControl&& aDrawControl)
+template <typename TDrawControl> bool DrawSettingRow(const std::string& acLabel, const std::string& acTooltip, const bool acModified, TDrawControl&& aDrawControl)
 {
     ImGui::TableNextRow();
     ImGui::TableNextColumn();

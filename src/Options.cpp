@@ -54,15 +54,35 @@ std::span<const FontLanguageInfo> FontSettings::GetSupportedLanguages() noexcept
     };
 
     static constexpr FontLanguageInfo s_cLanguages[] = {
-        {"Default", "System Default", L"NotoSans-Regular.ttf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesDefault(); }},
+        {"Default", "System Default", L"NotoSans-Regular.ttf",
+         [](ImFontAtlas& aAtlas)
+         {
+             return aAtlas.GetGlyphRangesDefault();
+         }},
         {"Arabic", "Arabic", L"NotoSansArabic-Regular.ttf", [](ImFontAtlas&) -> const ImWchar* { return s_cArabicGlyphRanges; }, {MAKELANGID(LANG_ARABIC, SUBLANG_DEFAULT)}},
-        {"ChineseFull", "Chinese (Traditional)", L"NotoSansTC-Regular.otf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesChineseFull(); }, {MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_TRADITIONAL)}},
-        {"ChineseSimplifiedCommon", "Chinese (Simplified)", L"NotoSansSC-Regular.otf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesChineseSimplifiedCommon(); }, {MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED)}},
+        {"ChineseFull",
+         "Chinese (Traditional)",
+         L"NotoSansTC-Regular.otf",
+         [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesChineseFull(); },
+         {MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_TRADITIONAL)}},
+        {"ChineseSimplifiedCommon",
+         "Chinese (Simplified)",
+         L"NotoSansSC-Regular.otf",
+         [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesChineseSimplifiedCommon(); },
+         {MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_SIMPLIFIED)}},
         {"Japanese", "Japanese", L"NotoSansJP-Regular.otf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesJapanese(); }, {MAKELANGID(LANG_JAPANESE, SUBLANG_DEFAULT)}},
         {"Korean", "Korean", L"NotoSansKR-Regular.otf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesKorean(); }, {MAKELANGID(LANG_KOREAN, SUBLANG_DEFAULT)}},
-        {"Cyrillic", "Cyrillic", L"NotoSans-Regular.ttf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesCyrillic(); }, {MAKELANGID(LANG_BELARUSIAN, SUBLANG_DEFAULT), MAKELANGID(LANG_RUSSIAN, SUBLANG_DEFAULT)}},
+        {"Cyrillic",
+         "Cyrillic",
+         L"NotoSans-Regular.ttf",
+         [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesCyrillic(); },
+         {MAKELANGID(LANG_BELARUSIAN, SUBLANG_DEFAULT), MAKELANGID(LANG_RUSSIAN, SUBLANG_DEFAULT)}},
         {"Thai", "Thai", L"NotoSansThai-Regular.ttf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesThai(); }, {MAKELANGID(LANG_THAI, SUBLANG_DEFAULT)}},
-        {"Vietnamese", "Vietnamese", L"NotoSans-Regular.ttf", [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesVietnamese(); }, {MAKELANGID(LANG_VIETNAMESE, SUBLANG_DEFAULT)}},
+        {"Vietnamese",
+         "Vietnamese",
+         L"NotoSans-Regular.ttf",
+         [](ImFontAtlas& aAtlas) { return aAtlas.GetGlyphRangesVietnamese(); },
+         {MAKELANGID(LANG_VIETNAMESE, SUBLANG_DEFAULT)}},
     };
     return s_cLanguages;
 }
