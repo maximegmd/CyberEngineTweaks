@@ -1,6 +1,8 @@
 #include <stdafx.h>
 
 #include "Settings.h"
+#include "../LanguageSwitcher.h"
+#include "../LocalizationStrings.h"
 
 #include <CET.h>
 
@@ -12,12 +14,13 @@ Settings::Settings(Options& aOptions, LuaVM& aVm)
     , m_vm(aVm)
 {
     Load();
+    SetLocalizedTitle("window.settings", "Settings");
     m_constructed = true;
 }
 
 WidgetResult Settings::OnPopup()
 {
-    const auto ret = UnsavedChangesPopup("Settings", m_openChangesModal, m_madeChanges, [this] { Save(); }, [this] { Load(); });
+    const auto ret = UnsavedChangesPopup(Localization::WINDOW_SETTINGS(), m_openChangesModal, m_madeChanges, [this] { Save(); }, [this] { Load(); });
     m_madeChanges = ret == TChangedCBResult::CHANGED;
     m_popupResult = ret;
 
@@ -52,70 +55,100 @@ void Settings::OnUpdate()
     if (ImGui::BeginChild(ImGui::GetID("Settings"), frameSize))
     {
         m_madeChanges = false;
-        if (ImGui::CollapsingHeader("Patches", ImGuiTreeNodeFlags_DefaultOpen))
+        if (ImGui::CollapsingHeader((std::string(Localization::SETTINGS_PATCHES()) + "###SETTINGS_PATCHES_HDR").c_str(), ImGuiTreeNodeFlags_DefaultOpen))
         {
             ImGui::TreePush("##PATCHES");
             if (ImGui::BeginTable("##SETTINGS_PATCHES", 2, ImGuiTableFlags_Sortable | ImGuiTableFlags_SizingStretchSame, ImVec2(-ImGui::GetStyle().IndentSpacing, 0)))
             {
                 const auto& patchesSettings = m_options.Patches;
                 UpdateAndDrawSetting(
-                    "Disable Async Compute",
-                    "Disables async compute, this can give a boost on older GPUs like Nvidia 10xx series for example "
-                    "(requires restart to take effect).",
+                    Localization::SETTINGS_PATCH_ASYNC_LABEL(),
+                    Localization::SETTINGS_PATCH_ASYNC_TOOLTIP(),
                     m_patches.AsyncCompute, patchesSettings.AsyncCompute);
                 UpdateAndDrawSetting(
-                    "Disable Anti-aliasing", "Completely disables anti-aliasing (requires restart to take effect).", m_patches.Antialiasing, patchesSettings.Antialiasing);
+                    Localization::SETTINGS_PATCH_AA_LABEL(), Localization::SETTINGS_PATCH_AA_TOOLTIP(), m_patches.Antialiasing, patchesSettings.Antialiasing);
                 UpdateAndDrawSetting(
-                    "Disable Vignette", "Disables vignetting along screen borders (requires restart to take effect).", m_patches.DisableVignette, patchesSettings.DisableVignette);
+                    Localization::SETTINGS_PATCH_VIGNETTE_LABEL(), Localization::SETTINGS_PATCH_VIGNETTE_TOOLTIP(), m_patches.DisableVignette, patchesSettings.DisableVignette);
                 UpdateAndDrawSetting(
-                    "Disable Boundary Teleport", "Allows players to access out-of-bounds locations (requires restart to take effect).", m_patches.DisableBoundaryTeleport,
+                    Localization::SETTINGS_PATCH_BOUNDARY_LABEL(), Localization::SETTINGS_PATCH_BOUNDARY_TOOLTIP(), m_patches.DisableBoundaryTeleport,
                     patchesSettings.DisableBoundaryTeleport);
                 UpdateAndDrawSetting(
-                    "Disable V-Sync (Windows 7 only)", "Disables VSync on Windows 7 to bypass the 60 FPS limit (requires restart to take effect).", m_patches.DisableWin7Vsync,
+                    Localization::SETTINGS_PATCH_VSYNC_LABEL(), Localization::SETTINGS_PATCH_VSYNC_TOOLTIP(), m_patches.DisableWin7Vsync,
                     patchesSettings.DisableWin7Vsync);
                 
                 ImGui::EndTable();
             }
             ImGui::TreePop();
         }
-        if (ImGui::CollapsingHeader("Font", ImGuiTreeNodeFlags_DefaultOpen))
+        if (ImGui::CollapsingHeader((std::string(Localization::SETTINGS_LANGUAGE_SECTION()) + "###SETTINGS_FONT_HDR").c_str(), ImGuiTreeNodeFlags_DefaultOpen))
         {
             ImGui::TreePush("##FONT");
             if (ImGui::BeginTable("##SETTINGS_FONT", 2, ImGuiTableFlags_Sortable | ImGuiTableFlags_SizingStretchSame, ImVec2(-ImGui::GetStyle().IndentSpacing, 0)))
             {
+                const auto currentUiLang = Localization::GetSetting();
+                const auto uiPreview = currentUiLang == "auto"
+                    ? (std::string(Localization::SETTINGS_LANGUAGE_AUTO()) + " (" + Localization::GetLanguageDisplayName(Localization::GetEffectiveLanguage()) + ")")
+                    : Localization::GetLanguageDisplayName(currentUiLang);
+
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted(Localization::SETTINGS_LANGUAGE_LABEL());
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    ImGui::SetTooltip("%s", Localization::SETTINGS_LANGUAGE_TOOLTIP());
+                ImGui::TableNextColumn();
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                if (ImGui::BeginCombo("##CET_UI_LANGUAGE", uiPreview.c_str()))
+                {
+                    const auto autoLabel = std::string(Localization::SETTINGS_LANGUAGE_AUTO()) + " (" +
+                                           Localization::GetLanguageDisplayName(Localization::GetEffectiveLanguage()) + ")";
+                    if (ImGui::Selectable(autoLabel.c_str(), currentUiLang == "auto"))
+                        (void)ApplyInterfaceLanguage(m_options, "auto");
+                    if (currentUiLang == "auto")
+                        ImGui::SetItemDefaultFocus();
+                    for (const auto& language : Localization::GetLanguages())
+                    {
+                        const auto label = Localization::GetLanguageDisplayName(language.Code);
+                        const bool isSelected = currentUiLang == language.Code;
+                        ImGui::PushID(language.Code);
+                        if (ImGui::Selectable(label.c_str(), isSelected))
+                            (void)ApplyInterfaceLanguage(m_options, language.Code);
+                        if (isSelected)
+                            ImGui::SetItemDefaultFocus();
+                        ImGui::PopID();
+                    }
+                    ImGui::EndCombo();
+                }
+
                 const auto& fontSettings = m_options.Font;
                 UpdateAndDrawSetting(
-                    "Language", "Selects the font and character set used for rendering the CET overlay. This does not translate the UI.", m_font.Language, fontSettings.Language,
+                    "Font Language", "Overrides the font and character set used for rendering the CET overlay.", m_font.Language, fontSettings.Language,
                     FontSettings::GetSupportedLanguages());
 
                 ImGui::EndTable();
             }
             ImGui::TreePop();
         }
-        if (ImGui::CollapsingHeader("CET Development Settings", ImGuiTreeNodeFlags_DefaultOpen))
+        if (ImGui::CollapsingHeader((std::string(Localization::SETTINGS_DEVELOPER()) + "###SETTINGS_DEV_HDR").c_str(), ImGuiTreeNodeFlags_DefaultOpen))
         {
             ImGui::TreePush("##DEV");
             if (ImGui::BeginTable("##SETTINGS_DEV", 2, ImGuiTableFlags_Sortable | ImGuiTableFlags_SizingStretchSame, ImVec2(-ImGui::GetStyle().IndentSpacing, 0)))
             {
                 const auto& developerSettings = m_options.Developer;
                 UpdateAndDrawSetting(
-                    "Remove Dead Bindings",
-                    "Removes all bindings which are no longer valid (disabling this could be useful when debugging mod "
-                    "issues).",
+                    Localization::SETTINGS_DEV_REMOVE_DEAD_LABEL(),
+                    Localization::SETTINGS_DEV_REMOVE_DEAD_TOOLTIP(),
                     m_developer.RemoveDeadBindings, developerSettings.RemoveDeadBindings);
                 UpdateAndDrawSetting(
-                    "Enable ImGui Assertions",
-                    "Enables all ImGui assertions, assertions will get logged into log file of whoever triggered the "
-                    "assertion (useful when debugging ImGui issues, should also be used to check mods before "
-                    "shipping!).",
+                    Localization::SETTINGS_DEV_ASSERTIONS_LABEL(),
+                    Localization::SETTINGS_DEV_ASSERTIONS_TOOLTIP(),
                     m_developer.EnableImGuiAssertions, developerSettings.EnableImGuiAssertions);
                 UpdateAndDrawSetting(
-                    "Dump Game Options", "Dumps all game options into main log file (requires restart to take effect).", m_developer.DumpGameOptions,
+                    Localization::SETTINGS_DEV_DUMP_OPTIONS_LABEL(), Localization::SETTINGS_DEV_DUMP_OPTIONS_TOOLTIP(), m_developer.DumpGameOptions,
                     developerSettings.DumpGameOptions);
                 UpdateAndDrawSetting(
-                    "Enable JIT for Lua",
-                    "Enables JIT compiler for Lua VM, which may majorly speed up the mods. Disable it in case you experience issues as a troubleshooting step (requires restart to "
-                    "take effect).",
+                    Localization::SETTINGS_DEV_JIT_LABEL(),
+                    Localization::SETTINGS_DEV_JIT_TOOLTIP(),
                     m_developer.EnableJIT, developerSettings.EnableJIT);
 
                 ImGui::EndTable();
@@ -128,13 +161,13 @@ void Settings::OnUpdate()
     ImGui::Separator();
 
     const auto itemWidth = GetAlignedItemWidth(3);
-    if (ImGui::Button("Load", ImVec2(itemWidth, 0)))
+    if (ImGui::Button((std::string(Localization::SETTINGS_LOAD()) + "##SETTINGS_LOAD").c_str(), ImVec2(itemWidth, 0)))
         Load();
     ImGui::SameLine();
-    if (ImGui::Button("Save", ImVec2(itemWidth, 0)))
+    if (ImGui::Button((std::string(Localization::SETTINGS_SAVE()) + "##SETTINGS_SAVE").c_str(), ImVec2(itemWidth, 0)))
         Save();
     ImGui::SameLine();
-    if (ImGui::Button("Defaults", ImVec2(itemWidth, 0)))
+    if (ImGui::Button((std::string(Localization::SETTINGS_DEFAULTS()) + "##SETTINGS_DEFAULTS").c_str(), ImVec2(itemWidth, 0)))
         ResetToDefaults();
 }
 
