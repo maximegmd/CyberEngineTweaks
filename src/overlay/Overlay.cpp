@@ -1,6 +1,7 @@
 #include <stdafx.h>
 
 #include "Overlay.h"
+#include "LocalizationStrings.h"
 
 #include "config/CETVersion.h"
 
@@ -24,7 +25,7 @@ void Overlay::PostInitialize()
         else
         {
             const auto cOverlayBindCode = CET::Get().GetBindings().GetBindCodeForModBind(Bindings::GetOverlayToggleModBind());
-            ImGui::InsertNotification({ToastType::Info, NOTIFY_DEFAULT_DISMISS, "CET Overlay Bind: %s", VKBindings::GetBindString(cOverlayBindCode).c_str()});
+            ImGui::InsertNotification({ToastType::Info, NOTIFY_DEFAULT_DISMISS, Localization::NOTIFY_OVERLAY_BIND(), VKBindings::GetBindString(cOverlayBindCode).c_str()});
         }
 
         m_initialized = true;
@@ -229,6 +230,7 @@ void Overlay::Update()
     m_tweakDBEditor.Draw();
     m_gameLog.Draw();
     m_imguiDebug.Draw();
+    m_languageSelector.Draw();
 }
 
 bool Overlay::IsInitialized() const noexcept
@@ -241,6 +243,7 @@ Overlay::Overlay(VKBindings& aBindings, Options& aOptions, PersistentState& aPer
     , m_bindings(aBindings, aVm)
     , m_settings(aOptions, aVm)
     , m_tweakDBEditor(aVm)
+    , m_languageSelector(aOptions)
     , m_options(aOptions)
     , m_persistentState(aPersistentState)
     , m_vm(aVm)
@@ -337,32 +340,32 @@ void Overlay::DrawToolbar()
 
         ImGui::Separator();
 
-        if (MenuBarToggle("Console", m_console.IsEnabled()))
+        if (MenuBarToggle(Localization::MENU_CONSOLE(), m_console.IsEnabled()))
             m_console.Toggle();
 
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 5);
 
-        if (MenuBarToggle("Bindings", m_bindings.IsEnabled()))
+        if (MenuBarToggle(Localization::MENU_BINDINGS(), m_bindings.IsEnabled()))
             m_bindings.Toggle();
 
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 5);
 
-        if (MenuBarToggle("Settings", m_settings.IsEnabled()))
+        if (MenuBarToggle(Localization::MENU_SETTINGS(), m_settings.IsEnabled()))
             m_settings.Toggle();
 
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 5);
 
-        if (MenuBarToggle("TweakDB Editor", m_tweakDBEditor.IsEnabled()))
+        if (MenuBarToggle(Localization::MENU_TWEAKDB_EDITOR(), m_tweakDBEditor.IsEnabled()))
             m_tweakDBEditor.Toggle();
 
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 5);
 
-        if (MenuBarToggle("Game Log", m_gameLog.IsEnabled()))
+        if (MenuBarToggle(Localization::MENU_GAME_LOG(), m_gameLog.IsEnabled()))
             m_gameLog.Toggle();
 
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 5);
 
-        if (MenuBarToggle("ImGui Debug", m_imguiDebug.IsEnabled()))
+        if (MenuBarToggle(Localization::MENU_IMGUI_DEBUG(), m_imguiDebug.IsEnabled()))
             m_imguiDebug.Toggle();
 
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 5);
@@ -377,8 +380,13 @@ void Overlay::DrawToolbar()
             persistentState.ImGuiDebugToggled = m_imguiDebug.IsEnabled();
         }
 
-        if (MenuBarButton("Reload Mods"))
+        if (MenuBarButton(Localization::MENU_RELOAD_MODS()))
             m_vm.ReloadAllMods();
+
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 5);
+
+        if (MenuBarToggle(Localization::MENU_LANGUAGE(), m_languageSelector.IsEnabled()))
+            m_languageSelector.Toggle();
 
         ImGui::EndMainMenuBar();
     }

@@ -1,6 +1,7 @@
 #include <stdafx.h>
 
 #include "LogWindow.h"
+#include "../LocalizationStrings.h"
 
 #include <Utils.h>
 #include "common/TextProcessor.h"
@@ -17,7 +18,7 @@ void LogWindow::Draw(const ImVec2& size)
 {
     const auto itemWidth = GetAlignedItemWidth(2);
 
-    if (ImGui::Button("Clear output", ImVec2(itemWidth, 0)))
+    if (ImGui::Button((std::string(Localization::LOG_CLEAR_OUTPUT()) + "##CET_LOG_CLEAR").c_str(), ImVec2(itemWidth, 0)))
     {
         m_normalizedWidth = -1.0f;
         std::lock_guard _{m_lock};
@@ -25,7 +26,7 @@ void LogWindow::Draw(const ImVec2& size)
         m_lines.clear();
     }
     ImGui::SameLine();
-    ImGui::Checkbox("Auto-scroll", &m_shouldScroll);
+    ImGui::Checkbox((std::string(Localization::LOG_AUTO_SCROLL()) + "##CET_LOG_AUTO_SCROLL").c_str(), &m_shouldScroll);
 
     const auto& style = ImGui::GetStyle();
 
