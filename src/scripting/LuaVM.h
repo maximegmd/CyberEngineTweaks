@@ -21,6 +21,7 @@ using TTweakDBLoad = uint64_t(uintptr_t, bool, uintptr_t);
 using TTranslateBytecode = void(uintptr_t, uintptr_t);
 using TRebuildRuntimeData = void(void*);
 using TPlayerSpawned = uint64_t(uint64_t, uint64_t, uint64_t, uint64_t);
+using TGameReloadFinished = void(uint64_t);
 
 struct TDBIDLookupEntry
 {
@@ -81,6 +82,7 @@ protected:
     static void HookTranslateBytecode(uintptr_t aBinder, uintptr_t aFunction);
     static void HookRebuildRuntimeData(void* apTypeSystem);
     static uint64_t HookPlayerSpawned(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4);
+    static void HookGameReloadFinished(uint64_t a1);
 
 private:
     std::mutex m_tdbidLock{};
@@ -100,6 +102,7 @@ private:
     TTranslateBytecode* m_realTranslateBytecode{nullptr};
     TRebuildRuntimeData* m_realRebuildRuntimeData{nullptr};
     TPlayerSpawned* m_realPlayerSpawned{nullptr};
+    TGameReloadFinished* m_realGameReloadFinished{nullptr};
 
     Scripting m_scripting;
 

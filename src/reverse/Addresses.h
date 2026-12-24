@@ -76,4 +76,8 @@ constexpr uint32_t gameIGameSystem_SpawnCallback = 2840271332UL; // world::Runti
 #pragma region PlayerSystem
 constexpr uint32_t PlayerSystem_OnPlayerSpawned = 2050111212UL; // cp::PlayerSystem::OnPlayerMainObjectSpawned
 #pragma endregion
+
+#pragma region GameServices
+constexpr uint32_t GameServices_ReloadFinished = 2689276432; // services::GameServices::OnAdditionalContentDataReloadFinished
+#pragma endregion
 } // namespace CyberEngineTweaks::AddressHashes
