@@ -214,7 +214,7 @@ NativeProxyType* NativeProxyType::ResolveProxy(const std::string& aBase)
     pRtti->RegisterType(pProxy.get());
 
     auto pUint64 = pRtti->GetType("Uint64");
-    auto pSelfProp = RED4ext::CProperty::Create(pUint64, "self", nullptr, 0, nullptr, {.isScripted = true});
+    auto pSelfProp = RED4ext::CProperty::Create(pUint64, "self", nullptr, 0, nullptr, {.isScripted = true, .inValueHolder = true});
     pProxy->props.PushBack(pSelfProp);
 
     if (!s_nativeHandler)
