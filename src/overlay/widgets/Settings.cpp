@@ -117,6 +117,20 @@ void Settings::OnUpdate()
                     "Enables JIT compiler for Lua VM, which may majorly speed up the mods. Disable it in case you experience issues as a troubleshooting step (requires restart to "
                     "take effect).",
                     m_developer.EnableJIT, developerSettings.EnableJIT);
+                UpdateAndDrawSetting(
+                    "Enable Window Docking",
+                    "Lets windows dock into each other and into the screen. Disable it and windows only float; every window that is docked becomes floating, and turning "
+                    "it back on does not restore the old docked layout.",
+                    m_developer.EnableWindowDocking, developerSettings.EnableWindowDocking);
+                UpdateAndDrawSetting(
+                    "Enable Screen Docking",
+                    "Lets windows dock to the edges and center of the screen, which shows the screen-wide docking overlay while dragging a window. Disable it to dock "
+                    "windows only into other windows; windows already docked to the screen become floating (needs Enable Window Docking).",
+                    m_developer.EnableScreenDocking, developerSettings.EnableScreenDocking, !m_developer.EnableWindowDocking);
+                UpdateAndDrawSetting(
+                    "Dock Only While Holding Shift",
+                    "Windows dock only while Shift is held during the drag, so a window never docks by accident (needs Enable Window Docking).",
+                    m_developer.DockOnlyWithShift, developerSettings.DockOnlyWithShift, !m_developer.EnableWindowDocking);
 
                 ImGui::EndTable();
             }
@@ -214,8 +228,10 @@ template <typename TDrawControl> bool DrawSettingRow(const std::string& acLabel,
 }
 } // namespace
 
-void Settings::UpdateAndDrawSetting(const std::string& acLabel, const std::string& acTooltip, bool& aCurrent, const bool& acSaved)
+void Settings::UpdateAndDrawSetting(const std::string& acLabel, const std::string& acTooltip, bool& aCurrent, const bool& acSaved, const bool aDisabled)
 {
+    ImGui::BeginDisabled(aDisabled);
+
     const bool modified = aCurrent != acSaved;
     m_madeChanges |= DrawSettingRow(
         acLabel, acTooltip, modified,
@@ -224,6 +240,8 @@ void Settings::UpdateAndDrawSetting(const std::string& acLabel, const std::strin
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (ImGui::GetContentRegionAvail().x - ImGui::GetFrameHeight()) / 2);
             ImGui::Checkbox(("##" + acLabel).c_str(), &aCurrent);
         });
+
+    ImGui::EndDisabled();
 }
 
 void Settings::UpdateAndDrawSetting(

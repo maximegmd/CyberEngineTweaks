@@ -274,8 +274,6 @@ bool D3D12::InitializeImGui(size_t aBuffersCounts)
     ImGui::GetStyle() = m_styleReference;
     ImGui::GetStyle().ScaleAllSizes(scaleFromReference);
 
-    ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-
     if (!ImGui_ImplWin32_Init(m_window.GetWindow()))
     {
         Log::Error("D3D12::InitializeImGui() - ImGui_ImplWin32_Init call failed!");
@@ -310,6 +308,15 @@ void D3D12::PrepareUpdate()
         return;
 
     std::lock_guard _(m_imguiLock);
+
+    // ImGui reads these in NewFrame, so they are applied before it
+    auto& io = ImGui::GetIO();
+    const auto& developer = m_options.Developer;
+    if (developer.EnableWindowDocking)
+        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    else
+        io.ConfigFlags &= ~ImGuiConfigFlags_DockingEnable;
+    io.ConfigDockingWithShift = developer.DockOnlyWithShift;
 
     ImGui_ImplWin32_NewFrame(m_outSize);
     ImGui::NewFrame();

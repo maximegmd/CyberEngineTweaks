@@ -63,7 +63,8 @@ void Overlay::Update()
     if (!m_initialized)
         return;
 
-    ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
+    if (m_options.Developer.EnableWindowDocking && m_options.Developer.EnableScreenDocking)
+        ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), ImGuiDockNodeFlags_PassthruCentralNode);
     
     if (m_toggled)
     {
