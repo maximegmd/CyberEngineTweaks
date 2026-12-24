@@ -370,6 +370,12 @@ uint64_t LuaVM::HookTweakDBLoad(uintptr_t aThis, bool aUnk, uintptr_t aPath)
     return ret;
 }
 
+void LuaVM::HookGameReloadFinished(uint64_t a1)
+{
+    s_vm->m_realGameReloadFinished(a1);
+    s_vm->ReloadAllMods();
+}
+
 void LuaVM::Hook()
 {
     s_vm = this;
@@ -506,6 +512,22 @@ void LuaVM::Hook()
             else
             {
                 Log::Info("PlayerSystem::OnPlayerSpawned function hook complete!");
+            }
+        }
+    }
+
+    {
+        const RED4ext::UniversalRelocPtr<uint8_t> func(CyberEngineTweaks::AddressHashes::GameServices_ReloadFinished);
+        uint8_t* pLocation = func.GetAddr();
+
+        if (pLocation)
+        {
+            if (MH_CreateHook(pLocation, reinterpret_cast<LPVOID>(HookGameReloadFinished), reinterpret_cast<void**>(&m_realGameReloadFinished)) != MH_OK ||
+                MH_EnableHook(pLocation) != MH_OK)
+                Log::Error("Could not hook GameServices::OnAdditionalContentDataReloadFinished function!");
+            else
+            {
+                Log::Info("GameServices::OnAdditionalContentDataReloadFinished function hook complete!");
             }
         }
     }
