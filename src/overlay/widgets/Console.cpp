@@ -1,6 +1,7 @@
 #include <stdafx.h>
 
 #include "Console.h"
+#include "../LocalizationStrings.h"
 
 #include <scripting/LuaVM.h>
 #include <Utils.h>
@@ -12,6 +13,7 @@ Console::Console(Options& aOptions, PersistentState& aPersistentState, LuaVM& aV
     , m_vm(aVm)
     , m_logWindow("scripting")
 {
+    SetLocalizedTitle("window.console", "Console");
     m_command.resize(255);
     m_historyIndex = m_persistentState.Console.History.empty() ? 0 : m_persistentState.Console.History.size() - 1;
 }

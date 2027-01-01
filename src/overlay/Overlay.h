@@ -6,6 +6,7 @@
 #include "widgets/TweakDBEditor.h"
 #include "widgets/GameLog.h"
 #include "widgets/ImGuiDebug.h"
+#include "widgets/LanguageSelector.h"
 
 struct Overlay
 {
@@ -34,6 +35,7 @@ private:
     TweakDBEditor m_tweakDBEditor;
     GameLog m_gameLog;
     ImGuiDebug m_imguiDebug;
+    LanguageSelector m_languageSelector;
 
     std::atomic_bool m_enabled{false};
     std::atomic_bool m_toggled{false};

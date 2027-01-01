@@ -3,6 +3,7 @@
 #include "config/CETVersion.h"
 #include "Paths.h"
 #include "Utils.h"
+#include "overlay/Localization.h"
 #include "RED4ext/Api/v1/Runtime.hpp"
 
 void PatchesSettings::Load(const nlohmann::json& aConfig)
@@ -125,6 +126,21 @@ const FontLanguageInfo& FontSettings::ResolveLanguage(std::string_view aLanguage
     return languages[0];
 }
 
+void LocalizationSettings::Load(const nlohmann::json& aConfig)
+{
+    Language = aConfig.value("language", Language);
+}
+
+nlohmann::json LocalizationSettings::Save() const
+{
+    return {{"language", Language}};
+}
+
+void LocalizationSettings::ResetToDefaults()
+{
+    *this = {};
+}
+
 void DeveloperSettings::Load(const nlohmann::json& aConfig)
 {
     RemoveDeadBindings = aConfig.value("remove_dead_bindings", RemoveDeadBindings);
@@ -187,6 +203,11 @@ void Options::Load()
     if (!fontConfig.empty())
         Font.Load(fontConfig);
 
+    // UI localization config
+    const auto& localizationConfig = config["localization"];
+    if (!localizationConfig.empty())
+        UiLocalization.Load(localizationConfig);
+
     // developer config
     const auto& developerConfig = config["developer"];
     if (!developerConfig.empty())
@@ -195,7 +216,7 @@ void Options::Load()
 
 void Options::Save() const
 {
-    nlohmann::json config = {{"patches", Patches.Save()}, {"font", Font.Save()}, {"developer", Developer.Save()}};
+    nlohmann::json config = {{"patches", Patches.Save()}, {"font", Font.Save()}, {"localization", UiLocalization.Save()}, {"developer", Developer.Save()}};
 
     const auto path = GetAbsolutePath(m_paths.Config(), "", true);
     std::ofstream o(path);
@@ -206,6 +227,7 @@ void Options::ResetToDefaults()
 {
     Patches.ResetToDefaults();
     Font.ResetToDefaults();
+    UiLocalization.ResetToDefaults();
     Developer.ResetToDefaults();
 
     Save();
@@ -281,4 +303,7 @@ Options::Options(Paths& aPaths)
 
     Load();
     Save();
+
+    // Initialize localization before widgets construct so titles resolve immediately.
+    Localization::Initialize(m_paths, UiLocalization.Language);
 }

@@ -1,6 +1,7 @@
 #include <stdafx.h>
 
 #include "TweakDBEditor.h"
+#include "../LocalizationStrings.h"
 
 #include <CET.h>
 #include <Utils.h>
@@ -126,6 +127,7 @@ TweakDBEditor::TweakDBEditor(LuaVM& aVm)
     : Widget("TweakDB Editor")
     , m_vm(aVm)
 {
+    SetLocalizedTitle("window.tweakdb", "TweakDBEditor");
 }
 
 void TweakDBEditor::OnUpdate()
@@ -133,7 +135,7 @@ void TweakDBEditor::OnUpdate()
     // LuaVM is initialized after TweakDB, let's wait for it
     if (!m_vm.IsInitialized())
     {
-        ImGui::TextUnformatted("TweakDB is not initialized yet");
+        ImGui::TextUnformatted(Localization::TWEAKDB_NOT_INITIALIZED());
         return;
     }
 
@@ -141,13 +143,13 @@ void TweakDBEditor::OnUpdate()
     {
         RebuildCache();
 
-        ImGui::TextUnformatted("Rebuilding cache...");
+        ImGui::TextUnformatted(Localization::TWEAKDB_REBUILDING());
         return;
     }
 
     if (ImGui::BeginTabBar("TweakDBEditor-Bar"))
     {
-        if (ImGui::BeginTabItem("Records"))
+        if (ImGui::BeginTabItem((std::string(Localization::TWEAKDB_TAB_RECORDS()) + "##TweakDBRecords").c_str()))
         {
             ImGui::BeginChild("Records");
             DrawRecordsTab();
@@ -155,7 +157,7 @@ void TweakDBEditor::OnUpdate()
             ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("Queries"))
+        if (ImGui::BeginTabItem((std::string(Localization::TWEAKDB_TAB_QUERIES()) + "##TweakDBQueries").c_str()))
         {
             ImGui::BeginChild("Queries");
             DrawQueriesTab();
@@ -163,7 +165,7 @@ void TweakDBEditor::OnUpdate()
             ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("Flats"))
+        if (ImGui::BeginTabItem((std::string(Localization::TWEAKDB_TAB_FLATS()) + "##TweakDBFlats").c_str()))
         {
             ImGui::BeginChild("Flats");
             DrawFlatsTab();
@@ -171,7 +173,7 @@ void TweakDBEditor::OnUpdate()
             ImGui::EndTabItem();
         }
 
-        if (ImGui::BeginTabItem("Advanced"))
+        if (ImGui::BeginTabItem((std::string(Localization::TWEAKDB_TAB_ADVANCED()) + "##TweakDBAdvanced").c_str()))
         {
             ImGui::BeginChild("Advanced");
             DrawAdvancedTab();
@@ -471,7 +473,7 @@ bool TweakDBEditor::DrawRecordDropdown(const char* acpLabel, RED4ext::TweakDBID&
     {
         static float searchTimer = 0.0f;
         ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::InputTextWithHint("##dropdownSearch", "Search", s_tweakdbidFilterBuffer, sizeof(s_tweakdbidFilterBuffer)))
+        if (ImGui::InputTextWithHint("##dropdownSearch", Localization::TWEAKDB_SEARCH(), s_tweakdbidFilterBuffer, sizeof(s_tweakdbidFilterBuffer)))
         {
             searchTimer = c_searchDelay;
         }
@@ -1128,7 +1130,7 @@ bool TweakDBEditor::DrawFlatResourceAsyncRef(RED4ext::TweakDBID aDBID, RED4ext::
             static int resourcesCount = 0;
             static char comboSearchStr[256]{};
             ImGui::SetNextItemWidth(-FLT_MIN);
-            if (ImGui::InputTextWithHint("##dropdownSearch", "Search", comboSearchStr, sizeof(comboSearchStr)))
+            if (ImGui::InputTextWithHint("##dropdownSearch", Localization::TWEAKDB_SEARCH(), comboSearchStr, sizeof(comboSearchStr)))
             {
                 searchTimer = c_searchDelay;
             }
@@ -1383,13 +1385,13 @@ void TweakDBEditor::DrawRecordsTab()
 {
     static float searchTimer = 0.0f;
     ImGui::SetNextItemWidth(
-        -(ImGui::GetFrameHeight() + ImGui::CalcTextSize("Regex").x + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::GetStyle().FramePadding.x));
-    if (ImGui::InputTextWithHint("##search", "Search", s_recordsFilterBuffer, sizeof(s_recordsFilterBuffer)))
+        -(ImGui::GetFrameHeight() + ImGui::CalcTextSize(Localization::TWEAKDB_REGEX()).x + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::GetStyle().FramePadding.x));
+    if (ImGui::InputTextWithHint("##search", Localization::TWEAKDB_SEARCH(), s_recordsFilterBuffer, sizeof(s_recordsFilterBuffer)))
     {
         searchTimer = c_searchDelay;
     }
     ImGui::SameLine();
-    if (ImGui::Checkbox("Regex", &s_recordsFilterIsRegex))
+    if (ImGui::Checkbox((std::string(Localization::TWEAKDB_REGEX()) + "##RecordsRegex").c_str(), &s_recordsFilterIsRegex))
     {
         searchTimer = -1.0f;
     }
@@ -1509,13 +1511,13 @@ void TweakDBEditor::DrawFlatsTab()
 {
     static float searchTimer = 0.0f;
     ImGui::SetNextItemWidth(
-        -(ImGui::GetFrameHeight() + ImGui::CalcTextSize("Regex").x + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::GetStyle().FramePadding.x));
-    if (ImGui::InputTextWithHint("##search", "Search", s_flatsFilterBuffer, sizeof(s_flatsFilterBuffer)))
+        -(ImGui::GetFrameHeight() + ImGui::CalcTextSize(Localization::TWEAKDB_REGEX()).x + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().ItemInnerSpacing.x + ImGui::GetStyle().FramePadding.x));
+    if (ImGui::InputTextWithHint("##search", Localization::TWEAKDB_SEARCH(), s_flatsFilterBuffer, sizeof(s_flatsFilterBuffer)))
     {
         searchTimer = c_searchDelay;
     }
     ImGui::SameLine();
-    if (ImGui::Checkbox("Regex", &s_flatsFilterIsRegex))
+    if (ImGui::Checkbox((std::string(Localization::TWEAKDB_REGEX()) + "##FlatsRegex").c_str(), &s_flatsFilterIsRegex))
     {
         searchTimer = -1.0f;
     }
@@ -1602,7 +1604,7 @@ void TweakDBEditor::DrawAdvancedTab()
 
     ImGui::InputFloat("ComboBox dropdown height", &g_comboDropdownHeight, 0, 0);
 
-    if (ImGui::Button("Refresh all"))
+    if (ImGui::Button(Localization::TWEAKDB_REFRESH_ALL()))
     {
         // prompt widget reinitialization
         m_initialized = false;
@@ -1623,9 +1625,9 @@ void TweakDBEditor::DrawAdvancedTab()
             statusTimer = 2.5f;
         };
 
-        ImGui::InputText("Record name", recordName, sizeof(recordName));
+        ImGui::InputText(Localization::TWEAKDB_RECORD_NAME(), recordName, sizeof(recordName));
 
-        if (ImGui::Button("Delete Record"))
+        if (ImGui::Button(Localization::TWEAKDB_DELETE_RECORD()))
         {
             if (TweakDB::InternalDeleteRecord(RED4ext::TweakDBID(recordName), spdlog::get("scripting")))
                 SetStatus("Success!");
@@ -1663,7 +1665,7 @@ void TweakDBEditor::DrawAdvancedTab()
             ImGui::EndCombo();
         }
 
-        if (ImGui::Button("Create record"))
+        if (ImGui::Button(Localization::TWEAKDB_CREATE_RECORD()))
         {
             if (TweakDB::InternalCreateRecord(recordName, recordTypeName.ToString(), spdlog::get("scripting")))
                 SetStatus("Success!");
@@ -1673,7 +1675,7 @@ void TweakDBEditor::DrawAdvancedTab()
 
         DrawRecordDropdown("Record to clone", clonedRecordDBID);
 
-        if (ImGui::Button("Clone record"))
+        if (ImGui::Button(Localization::TWEAKDB_CLONE_RECORD()))
         {
             if (TweakDB::InternalCloneRecord(recordName, clonedRecordDBID, spdlog::get("scripting")))
                 SetStatus("Success!");

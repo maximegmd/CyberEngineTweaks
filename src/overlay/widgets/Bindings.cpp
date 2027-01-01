@@ -1,6 +1,7 @@
 #include <stdafx.h>
 
 #include "Bindings.h"
+#include "../LocalizationStrings.h"
 
 #include <CET.h>
 #include <Utils.h>
@@ -30,6 +31,7 @@ Bindings::Bindings(VKBindings& aBindings, LuaVM& aVm)
     , m_bindings(aBindings)
     , m_vm(aVm)
 {
+    SetLocalizedTitle("window.bindings", "Bindings");
 }
 
 WidgetResult Bindings::OnEnable()
@@ -37,6 +39,7 @@ WidgetResult Bindings::OnEnable()
     if (!m_enabled)
     {
         m_bindings.StopRecordingBind();
+        RefreshLocalizedText();
         Initialize();
     }
 
@@ -46,7 +49,7 @@ WidgetResult Bindings::OnEnable()
 WidgetResult Bindings::OnPopup()
 {
     const auto ret = UnsavedChangesPopup(
-        "Bindings", m_openChangesModal, m_madeChanges, [this] { Save(); }, [this] { ResetChanges(); });
+        Localization::BINDINGS_WINDOW_TITLE(), m_openChangesModal, m_madeChanges, [this] { Save(); }, [this] { ResetChanges(); });
     m_madeChanges = ret == TChangedCBResult::CHANGED;
     m_popupResult = ret;
 
@@ -89,13 +92,33 @@ void Bindings::OnUpdate()
     }
     ImGui::EndChild();
 
+    bool allHeadersExpanded = true;
+    for (const auto& headerState : m_headerOpenStates)
+    {
+        if (!headerState.second)
+        {
+            allHeadersExpanded = false;
+            break;
+        }
+    }
+    m_allHeadersExpanded = allHeadersExpanded;
+
+    // 覆盖只持续一帧，之后恢复由用户逐个点击折叠标题
+    m_headerOpenOverride = -1;
+
     ImGui::Separator();
 
-    const auto itemWidth = GetAlignedItemWidth(2);
-    if (ImGui::Button("Save", ImVec2(itemWidth, 0)))
+    const auto itemWidth = GetAlignedItemWidth(3);
+    if (ImGui::Button(m_allHeadersExpanded ? Localization::BINDINGS_COLLAPSE_ALL() : Localization::BINDINGS_EXPAND_ALL(), ImVec2(itemWidth, 0)))
+    {
+        m_allHeadersExpanded = !m_allHeadersExpanded;
+        m_headerOpenOverride = m_allHeadersExpanded ? 1 : 0;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(Localization::BINDINGS_SAVE(), ImVec2(itemWidth, 0)))
         Save();
     ImGui::SameLine();
-    if (ImGui::Button("Reset changes", ImVec2(itemWidth, 0)))
+    if (ImGui::Button(Localization::BINDINGS_RESET_CHANGES(), ImVec2(itemWidth, 0)))
         ResetChanges();
 }
 
@@ -159,6 +182,8 @@ bool Bindings::IsFirstTimeSetup()
 
 bool Bindings::FirstTimeSetup()
 {
+    RefreshLocalizedText();
+
     if (!IsFirstTimeSetup())
         return false;
 
@@ -167,17 +192,18 @@ bool Bindings::FirstTimeSetup()
 
     m_vm.BlockDraw(true);
 
-    ImGui::OpenPopup("CET First Time Setup");
+    const auto popupTitle = std::string(Localization::BINDINGS_FIRST_TIME_SETUP_TITLE()) + "###CETFirstTimeSetup";
+    ImGui::OpenPopup(popupTitle.c_str());
 
-    if (ImGui::BeginPopupModal("CET First Time Setup", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (ImGui::BeginPopupModal(popupTitle.c_str(), nullptr, ImGuiWindowFlags_AlwaysAutoResize))
     {
-        const auto shorterTextSz{ImGui::CalcTextSize("Combo can be composed from up to 4 keys.").x};
-        const auto longerTextSz{ImGui::CalcTextSize("Please, bind some key combination for toggling overlay!").x};
+        const auto shorterTextSz{ImGui::CalcTextSize(Localization::BINDINGS_FIRST_TIME_SETUP_TEXT2()).x};
+        const auto longerTextSz{ImGui::CalcTextSize(Localization::BINDINGS_FIRST_TIME_SETUP_TEXT1()).x};
         const auto diffTextSz{longerTextSz - shorterTextSz};
 
-        ImGui::TextUnformatted("Please, bind some key combination for toggling overlay!");
+        ImGui::TextUnformatted(Localization::BINDINGS_FIRST_TIME_SETUP_TEXT1());
         ImGui::SetCursorPosX(diffTextSz / 2);
-        ImGui::TextUnformatted("Combo can be composed from up to 4 keys.");
+        ImGui::TextUnformatted(Localization::BINDINGS_FIRST_TIME_SETUP_TEXT2());
         ImGui::Separator();
 
         auto& [cetBinds, cetHotkeys] = m_vkBindInfos.at(s_overlayToggleModBind.ModName);
@@ -213,8 +239,17 @@ const VKBind& Bindings::GetOverlayToggleBind() noexcept
     return s_overlayToggleBind;
 }
 
+void Bindings::RefreshLocalizedText()
+{
+    s_overlayToggleBind.DisplayName = Localization::BINDINGS_OVERLAY_KEY();
+    s_overlayToggleBind.Description = Localization::BINDINGS_OVERLAY_KEY_DESC();
+}
+
 void Bindings::Initialize()
 {
+    m_headerOpenStates.clear();
+    m_allHeadersExpanded = true;
+
     const auto& allModsBinds = m_vm.GetAllBinds();
 
     if (!m_vkBindInfos.empty())
@@ -367,7 +402,7 @@ void Bindings::UpdateAndDrawBinding(const VKModBind& acModBind, VKBindInfo& aVKB
                 ImGui::EndTooltip();
             }
             else
-                ImGui::SetTooltip("Currently unable to draw this tooltip. Wait for a bit please...");
+                ImGui::SetTooltip("%s", Localization::BINDINGS_TOOLTIP_UNAVAILABLE());
         }
         if (bind.HasSimpleDescription())
         {
@@ -387,7 +422,7 @@ void Bindings::UpdateAndDrawBinding(const VKModBind& acModBind, VKBindInfo& aVKB
     const auto currentBindState = aVKBindInfo.IsBinding ? m_bindings.GetLastRecordingResult() : aVKBindInfo.CodeBind;
     ImGui::PushID(&aVKBindInfo.CodeBind);
     if (ImGui::Button(
-            aVKBindInfo.IsBinding && currentBindState == 0 ? "Binding..." : VKBindings::GetBindString(currentBindState).c_str(),
+            aVKBindInfo.IsBinding && currentBindState == 0 ? Localization::BINDINGS_BINDING() : VKBindings::GetBindString(currentBindState).c_str(),
             ImVec2(unbindable ? -(ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x) : -FLT_MIN, 0)))
     {
         if (!aVKBindInfo.IsBinding && !isRecording)
@@ -409,7 +444,7 @@ void Bindings::UpdateAndDrawBinding(const VKModBind& acModBind, VKBindInfo& aVKB
                 ImGui::EndTooltip();
             }
             else
-                ImGui::SetTooltip("Currently unable to draw this tooltip. Wait for a bit please...");
+                ImGui::SetTooltip("%s", Localization::BINDINGS_TOOLTIP_UNAVAILABLE());
         }
         if (bind.HasSimpleDescription())
         {
@@ -443,7 +478,7 @@ void Bindings::UpdateAndDrawBinding(const VKModBind& acModBind, VKBindInfo& aVKB
         ImGui::PopID();
 
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-            ImGui::SetTooltip("Uncheck this checkbox to unbind this binding.");
+            ImGui::SetTooltip("%s", Localization::BINDINGS_UNBIND_TOOLTIP());
     }
 
     ImGui::PopStyleColor();
@@ -456,36 +491,22 @@ void Bindings::UpdateAndDrawModBindings(const std::string& acModName, TiltedPhoq
     if (aVKBindInfos.empty())
         return;
 
-    // transform mod name to nicer format until modinfo is in
-    std::string activeModName = acModName == s_overlayToggleModBind.ModName ? "Cyber Engine Tweaks" : acModName;
-    bool capitalize = true;
-    std::ranges::transform(
-        std::as_const(activeModName), activeModName.begin(),
-        [&capitalize](char c)
-        {
-            if (static_cast<unsigned char>(c) >= 0x80)
-                return c;
-            if (!std::isalnum(static_cast<unsigned char>(c)))
-            {
-                capitalize = true;
-                return ' ';
-            }
-            if (capitalize)
-            {
-                capitalize = false;
-                return static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-            }
-            return c;
-        });
-
-    std::string processed;
-    const char* headerText = activeModName.c_str();
-    if (TextProcessor::Process(activeModName, processed))
-        headerText = processed.c_str();
-
     auto headerOpen = aSimplified;
     if (!headerOpen)
-        headerOpen = ImGui::CollapsingHeader(headerText, ImGuiTreeNodeFlags_DefaultOpen);
+    {
+        const auto& displayName = acModName;
+        std::string processed;
+        const auto* headerText = displayName.c_str();
+        if (TextProcessor::Process(displayName, processed))
+            headerText = processed.c_str();
+        const auto headerLabel = std::string(headerText) + "###CETModBind_" + acModName;
+        ImGui::PushID(acModName.c_str());
+        if (m_headerOpenOverride >= 0)
+            ImGui::SetNextItemOpen(m_headerOpenOverride != 0, ImGuiCond_Always);
+        headerOpen = ImGui::CollapsingHeader(headerLabel.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+        ImGui::PopID();
+        m_headerOpenStates[acModName] = headerOpen;
+    }
 
     if (!headerOpen)
         return;
@@ -496,15 +517,14 @@ void Bindings::UpdateAndDrawModBindings(const std::string& acModName, TiltedPhoq
     {
         if (!aSimplified)
         {
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + GetCenteredOffsetForText("Hotkeys"));
-            ImGui::TextUnformatted("Hotkeys");
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + GetCenteredOffsetForText(Localization::BINDINGS_HOTKEYS()));
+            ImGui::TextUnformatted(Localization::BINDINGS_HOTKEYS());
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("Hotkeys react after assigned key combination has been pressed and subsequently "
-                                  "released. You can bind up to 4 key combination to them.");
+                ImGui::SetTooltip("%s", Localization::BINDINGS_HOTKEYS_TOOLTIP());
             ImGui::Separator();
         }
 
-        if (ImGui::BeginTable(("##HOTKEYS_" + activeModName).c_str(), 2, ImGuiTableFlags_Sortable | ImGuiTableFlags_SizingStretchSame, ImVec2(-ImGui::GetStyle().IndentSpacing, 0)))
+        if (ImGui::BeginTable(("##HOTKEYS_" + acModName).c_str(), 2, ImGuiTableFlags_Sortable | ImGuiTableFlags_SizingStretchSame, ImVec2(-ImGui::GetStyle().IndentSpacing, 0)))
         {
             for (auto& binding : aVKBindInfos)
             {
@@ -520,14 +540,14 @@ void Bindings::UpdateAndDrawModBindings(const std::string& acModName, TiltedPhoq
     {
         if (!aSimplified)
         {
-            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + GetCenteredOffsetForText("Inputs"));
-            ImGui::TextUnformatted("Inputs");
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + GetCenteredOffsetForText(Localization::BINDINGS_INPUTS()));
+            ImGui::TextUnformatted(Localization::BINDINGS_INPUTS());
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                ImGui::SetTooltip("Inputs react when key is pressed and released. You can bind single key to them.");
+                ImGui::SetTooltip("%s", Localization::BINDINGS_INPUTS_TOOLTIP());
             ImGui::Separator();
         }
 
-        if (ImGui::BeginTable(("##INPUTS_" + activeModName).c_str(), 2, ImGuiTableFlags_Sortable | ImGuiTableFlags_SizingStretchSame, ImVec2(-ImGui::GetStyle().IndentSpacing, 0)))
+        if (ImGui::BeginTable(("##INPUTS_" + acModName).c_str(), 2, ImGuiTableFlags_Sortable | ImGuiTableFlags_SizingStretchSame, ImVec2(-ImGui::GetStyle().IndentSpacing, 0)))
         {
             for (auto& binding : aVKBindInfos)
             {

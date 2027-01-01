@@ -49,6 +49,18 @@ struct FontSettings
     int32_t OversampleVertical{1};
 };
 
+struct LocalizationSettings
+{
+    void Load(const nlohmann::json& aConfig);
+    nlohmann::json Save() const;
+    void ResetToDefaults();
+
+    [[nodiscard]] auto operator<=>(const LocalizationSettings&) const = default;
+
+    // "auto" follows the game UI language; other values are canonical codes (e.g. "en", "ja", "zh-cn").
+    std::string Language{"auto"};
+};
+
 struct DeveloperSettings
 {
     void Load(const nlohmann::json& aConfig);
@@ -82,6 +94,7 @@ struct Options
 
     PatchesSettings Patches{};
     FontSettings Font{};
+    LocalizationSettings UiLocalization{};
     DeveloperSettings Developer{};
 
 private:
