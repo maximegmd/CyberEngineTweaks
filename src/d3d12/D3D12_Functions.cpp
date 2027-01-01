@@ -14,6 +14,7 @@ bool D3D12::ResetState(const bool acDestroyContext)
     if (m_initialized)
     {
         std::lock_guard _(m_imguiLock);
+        FlushCommandQueue();
 
         for (auto& drawData : m_imguiDrawDataBuffers)
         {
